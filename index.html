@@ -1065,9 +1065,10 @@ function askPanel(p) {
 /* ---------- 8. Страницы ---------- */
 const PAGES = {};
 const museum = window.BulbarriesMuseum(GROUPS.map((group) => {
-  const product = PRODUCTS.find((item) => item.img === group.cover && item.group === group.id)
+  const exhibitId = group.id === 'decor' ? 'figury-semya' : group.cover;
+  const product = PRODUCTS.find((item) => item.img === exhibitId && item.group === group.id)
     || PRODUCTS.find((item) => item.group === group.id);
-  return { category:group.name, group:group.id, product:product.id };
+  return { category:group.name, group:group.id, product:product.id, name:product.name };
 }), esc);
 let unmountMuseum;
 

@@ -98,3 +98,14 @@ body.is-immersive { background: #e4d8c6; }
 @media (prefers-reduced-motion: reduce) {
   .film-passage { height: 100svh; }
 }
+.museum-category {
+  margin-bottom: .35rem;
+  font-size: .73rem;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.museum-label {
+  background: #f0ece4ee;
+  box-shadow: 0 12px 40px #27221b1a;
+}
+.museum-label h2 { font-size: clamp(1.55rem,3.8vw,3rem); }

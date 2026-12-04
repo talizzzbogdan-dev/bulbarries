@@ -1,58 +1,187 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js';
 
-function stoneTexture() {
-  const size = 256;
-  const pixels = new Uint8Array(size * size * 4);
-  let seed = 1931;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const pore = seed / 4294967296;
-      const sediment = Math.sin(y / 11 + 0.9 * Math.sin(x / 38)) * 3;
-      const grain = pore < 0.022 ? -22 : (pore - 0.5) * 9;
-      const value = 228 + sediment + grain;
-      const i = (y * size + x) * 4;
-      pixels.set([value + 7, value + 1, value - 8, 255], i);
+import { createExhibits } from './museum-exhibits.js';
+
+function stoneMaps(renderer, kind) {
+  const size = 384;
+  const albedo = new Uint8Array(size * size * 4);
+  const relief = new Uint8Array(albedo.length);
+  const byte = (value) => Math.round(THREE.MathUtils.clamp(value,0,255));
+  const palettes = {
+    limestone:[210,207,197],
+    travertine:[202,188,166],
+    plaster:[226,222,210],
+    black:[91,84,78],
+    concrete:[155,147,133]
+  };
+  const base = palettes[kind];
+  function hash(x,y) {
+    let n = Math.imul(x + 41, 374761393) ^ Math.imul(y + 101, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function noise(x,y,period) {
+    const gx=Math.floor(x), gy=Math.floor(y);
+    const sx=THREE.MathUtils.smoothstep(x-gx,0,1), sy=THREE.MathUtils.smoothstep(y-gy,0,1);
+    const h=(dx,dy)=>hash((gx+dx)%period,(gy+dy)%period);
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(h(0,0),h(1,0),sx),THREE.MathUtils.lerp(h(0,1),h(1,1),sx),sy);
+  }
+  for (let y=0;y<size;y++) {
+    for (let x=0;x<size;x++) {
+      const u=x/size, v=y/size;
+      const cloud=noise(u*9,v*9,9)-.5;
+      const grit=noise(u*64,v*64,64)-.5;
+      const grain=hash(x,y)-.5;
+      const strata = Math.sin(v * 78 + noise(u * 5,v * 5,5) * 9 + cloud * 2);
+      const seam = kind === 'travertine' ? strata * (2 + 5 * noise(u * 12,v * 12,12)) : 0;
+      const pore=(kind==='travertine'||kind==='concrete') && grit<-.28 && grain<-.05 ? 22 : 0;
+      const tone=cloud*18+grit*10+grain*5+seam-pore;
+      const i=(y*size+x)*4;
+      albedo.set([...base.map(channel=>byte(channel+tone)),255],i);
+      const bump=byte(149+cloud*30+grit*52+grain*33-pore*1.55);
+      relief.set([bump,byte(195+grit*65+grain*34+pore),bump,255],i);
     }
   }
-  const texture = new THREE.DataTexture(pixels, size, size);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+  function texture(pixels,colorSpace) {
+    const result=new THREE.DataTexture(pixels,size,size);
+    result.colorSpace=colorSpace;
+    result.wrapS=result.wrapT=THREE.RepeatWrapping;
+    result.magFilter=THREE.LinearFilter;
+    result.minFilter=THREE.LinearMipmapLinearFilter;
+    result.generateMipmaps=true;
+    result.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    result.needsUpdate=true;
+    return result;
+  }
+  const map=texture(albedo,THREE.SRGBColorSpace);
+  const bumpMap=texture(relief,THREE.NoColorSpace);
+  return {map,bumpMap,roughnessMap:bumpMap};
+}
+
+function reflectedLight(renderer) {
+  const studio = new THREE.Scene();
+  studio.background = new THREE.Color(0x444344);
+  const geometry = new THREE.PlaneGeometry(1,1);
+  const materials=[];
+  for (const [x,y,z,w,h,intensity,color] of [
+    [-5,9,3,7,5,4,0xffeee0], [4,4,-5,6,6,1.8,0xf5f2eb], [0,5,8,7,5,1.1,0xe6edf7],
+    [0,-5,0,14,14,.32,0xc0ad98]
+  ]) {
+    const material=new THREE.MeshBasicMaterial({color,toneMapped:false});
+    material.color.multiplyScalar(intensity);
+    materials.push(material);
+    const panel=new THREE.Mesh(geometry,material);
+    panel.position.set(x,y,z);
+    panel.scale.set(w,h,1);
+    panel.lookAt(0,0,0);
+    studio.add(panel);
+  }
+  const generator=new THREE.PMREMGenerator(renderer);
+  const environment=generator.fromScene(studio,.08,.2,25);
+  generator.dispose();
+  geometry.dispose();
+  materials.forEach((material)=>material.dispose());
+  return environment;
 }
 
 export function createMuseum(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'low-power' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.14;
-  renderer.setClearColor(0xe4d8c6);
+  renderer.toneMappingExposure = 1.15;
+  renderer.setClearColor(0xe4dfd5);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xdac6aa, 0.023);
-  const camera = new THREE.PerspectiveCamera(51, 1, 0.08, 95);
-  const mineral = stoneTexture();
-  const wall = new THREE.MeshStandardMaterial({ color:0xd9c5a6, map:mineral, roughness:0.91, side:THREE.DoubleSide });
-  const trim = new THREE.MeshStandardMaterial({ color:0xe8d7bb, map:mineral, roughness:0.78 });
-  const floor = new THREE.MeshStandardMaterial({ color:0xa48d76, map:mineral, roughness:0.75 });
-  const shadow = new THREE.MeshBasicMaterial({ color:0x624b38, transparent:true, opacity:0.16, depthWrite:false });
-  const slate = new THREE.MeshStandardMaterial({ color:0x92755e, roughness:0.93 });
-  const skylight = new THREE.MeshBasicMaterial({ color:0xfff0d7 });
+  scene.fog = new THREE.FogExp2(0xd9d3c8, 0.012);
+  const environment = reflectedLight(renderer);
+  scene.environment = environment.texture;
+  scene.environmentIntensity = .59;
+  const camera = new THREE.PerspectiveCamera(54, 1, 0.08, 95);
+  const textures = new Map();
+  const materials = [];
+  function stone(kind, properties) {
+    if(!textures.has(kind)) textures.set(kind,stoneMaps(renderer,kind));
+    const material=new THREE.MeshStandardMaterial({...textures.get(kind), ...properties});
+    materials.push(material);
+    return material;
+  }
+  function surface(properties) {
+    const material = new THREE.MeshStandardMaterial(properties);
+    materials.push(material);
+    return material;
+  }
+  const wall = stone('limestone', { roughness:1, bumpScale:.045, side:THREE.DoubleSide });
+  const trim = stone('limestone', { color:0xf4eee2, roughness:.92, bumpScale:.027 });
+  const floor = stone('travertine', { color:0xcac5bb, roughness:.86, bumpScale:.022 });
+  const slate = stone('concrete', { color:0x9f958a, roughness:1, bumpScale:.045 });
+  const ceiling = stone('plaster', { color:0xf0f0ec, roughness:1, bumpScale:.034, side:THREE.DoubleSide });
+  const ceramic = stone('black', { color:0x635d55, roughness:.79, bumpScale:.032 });
+  const travertine = stone('travertine', { roughness:.85, bumpScale:.051 });
+  const plaster = stone('plaster', { roughness:.96, bumpScale:.019 });
+  const concrete = stone('concrete', { color:0xd9cbb9, roughness:1, bumpScale:.095 });
+  const amber = surface({ color:0xdd8631, emissive:0xff9b40, emissiveIntensity:2, roughness:.74 });
+  const interior = surface({ color:0x3e332a, roughness:1 });
+  const skylight = surface({ color:0xffe6c1, emissive:0xffe8c1, emissiveIntensity:1.75, roughness:.9 });
+  const contactPixels = new Uint8Array(64 * 64 * 4);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const radius = Math.hypot((x + .5) / 32 - 1, (y + .5) / 32 - 1);
+      const alpha = Math.exp(-5 * radius * radius) * (1 - THREE.MathUtils.smoothstep(radius,.63,1));
+      contactPixels.set([32,23,17,Math.round(115*alpha)],(y*64+x)*4);
+    }
+  }
+  const contactMap = new THREE.DataTexture(contactPixels,64,64);
+  contactMap.colorSpace = THREE.SRGBColorSpace;
+  contactMap.magFilter = THREE.LinearFilter;
+  contactMap.needsUpdate = true;
+  const contactMaterial = new THREE.MeshBasicMaterial({ map:contactMap, transparent:true, depthWrite:false });
+  materials.push(contactMaterial);
+  const contactPlane = new THREE.PlaneGeometry(1,1);
+  const exhibit = createExhibits({ ceramic, amber, travertine, plaster, concrete, interior });
   const box = new THREE.BoxGeometry(1,1,1);
-  const disc = new THREE.CircleGeometry(1, 40);
-  const geometries = new Set([box, disc]);
-  const materials = [wall, trim, floor, shadow, slate, skylight];
+  const geometries = new Set([box,contactPlane]);
 
   function block(x, y, z, width, height, depth, material = wall) {
     const mesh = new THREE.Mesh(box, material);
     mesh.scale.set(width, height, depth);
     mesh.position.set(x, y, z);
+    mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
+  }
+
+  function contact(x,y,z,width,depth) {
+    const mesh = new THREE.Mesh(contactPlane,contactMaterial);
+    mesh.position.set(x,y+.002,z);
+    mesh.scale.set(width,depth,1);
+    mesh.rotation.x = -Math.PI/2;
+    scene.add(mesh);
+  }
+
+  function plinthAt(x,z,width,height,material) {
+    const depth = 1.94;
+    const inset = .014;
+    const shape = new THREE.Shape();
+    shape.moveTo(-width/2+inset,-depth/2+inset);
+    shape.lineTo(width/2-inset,-depth/2+inset);
+    shape.lineTo(width/2-inset,depth/2-inset);
+    shape.lineTo(-width/2+inset,depth/2-inset);
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth:height-2*inset,steps:1,bevelEnabled:true,bevelThickness:inset,bevelSize:inset,bevelSegments:2
+    });
+    const uv = geometry.attributes.uv;
+    for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/2,uv.getY(i)/2);
+    geometries.add(geometry);
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.rotation.x = -Math.PI/2;
+    mesh.position.set(x,inset,z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
   }
 
   function arch(radius, thickness, depth, z) {
@@ -68,14 +197,14 @@ export function createMuseum(canvas) {
     scene.add(mesh);
   }
 
-  scene.add(new THREE.HemisphereLight(0xffefd7, 0x7d685b, 1.74));
-  const daylight = new THREE.DirectionalLight(0xffebcc, 1.95);
+  scene.add(new THREE.HemisphereLight(0xf6f2e9, 0x807469, 0.85));
+  const daylight = new THREE.DirectionalLight(0xf8f2e5, 1.05);
   daylight.position.set(-5, 14, 6);
   scene.add(daylight);
 
   const vaultGeometry = new THREE.CylinderGeometry(5.35, 5.35, 46, 32, 1, true, Math.PI / 2, Math.PI);
   geometries.add(vaultGeometry);
-  const vault = new THREE.Mesh(vaultGeometry, wall);
+  const vault = new THREE.Mesh(vaultGeometry, ceiling);
   vault.rotation.x = Math.PI / 2;
   vault.position.set(0, 6, -17);
   scene.add(vault);
@@ -93,6 +222,7 @@ export function createMuseum(canvas) {
       tiles.setMatrixAt(row * tileColumns + column, tile.matrix);
     }
   }
+  tiles.receiveShadow = true;
   scene.add(tiles);
 
   for (let section = 0; section <= 4; section++) {
@@ -108,34 +238,55 @@ export function createMuseum(canvas) {
       block(side * 6.12, 3.03, z - 4.14, 0.26, 6.1, 8.92);
     }
   }
-  block(0, 4.6, -39.7, 12, 9.2, 0.5);
-  block(0, 2.8, -39.36, 3.3, 5.6, 0.3, slate);
+  block(0, 5.9, -39.7, 12, 12, 0.5, ceiling);
+  block(0, 2.85, -39.36, 3.4, 5.7, 0.3, slate);
   block(0, 2.67, -39.15, 3.02, 5.34, 0.25, trim);
+  for (const side of [-1,1]) {
+    const frameX=side*5.96;
+    for(let i=0;i<4;i++) {
+      const z=-2.6-i*9;
+      const inset=block(frameX,2.52,z,.09,4.64,4.78,ceiling);
+      inset.receiveShadow=true;
+      block(side*5.89,.21,z,.28,.40,4.96,trim);
+      block(side*5.86,4.95,z,.30,.23,5.08,trim);
+      for(const edge of [-1,1]) block(side*5.87,2.58,z+edge*2.39,.24,4.7,.15,trim);
+    }
+  }
 
   const waypoints = [];
+  const levels = [.26,.29,.88,.18];
   for (let i = 0; i < 4; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const z = -2.6 - i * 9;
-    const x = side * 3.67;
-    const plinth = block(x, 0.52, z, 2.02, 1.04, 1.92, trim);
-    plinth.rotation.y = side * 0.04;
-    block(x, 0.04, z, 2.16, 0.08, 2.05, slate);
+    const x = side * 3.45;
+    const level = levels[i];
+    const wide = [2.26,2.37,1.72,2.85][i];
+    plinthAt(x,z,wide,level,i===2?slate:trim);
+    block(x,.025,z,wide+.045,.05,1.98,slate);
+    if (i===1) contact(x-.16,level,z+.05,.86,.72);
+    if (i===2) contact(x+.05,level,z,1.38,1.07);
+    if (i===3) contact(x+.12,level,z,2.4,1.58);
+    const object = exhibit.groups[i];
+    object.position.set(x,i===0?0:level,z);
+    scene.add(object);
 
-    const contact = new THREE.Mesh(disc, shadow);
-    contact.rotation.x = -Math.PI / 2;
-    contact.scale.set(1.7, 1.36, 1);
-    contact.position.set(x + 0.12, 0.006, z - 0.12);
-    scene.add(contact);
+    block(x,5.96,z,.54,.11,2.3,slate);
+    block(x,5.895,z,.41,.023,2.12,skylight);
+    const beam = new THREE.SpotLight(i===0?0xffead9:0xfff0de,112,19,.49,.79,2);
+    beam.position.set(x-side*.95,5.97,z+1.12);
+    beam.target.position.set(x,level+.44,z);
+    beam.castShadow = true;
+    const shadowSize = canvas.clientWidth < 680 ? 256 : 512;
+    beam.shadow.mapSize.set(shadowSize,shadowSize);
+    beam.shadow.camera.near=.7;
+    beam.shadow.camera.far=12;
+    beam.shadow.normalBias=.025;
+    beam.shadow.bias=-.0002;
+    scene.add(beam,beam.target);
 
-    block(x, 6.02, z, 1.34, 0.12, 3.3, slate);
-    block(x, 5.952, z, 1.14, 0.03, 3.08, skylight);
-    const beam = new THREE.SpotLight(0xffe6c1, 87, 22, 0.41, 0.83, 2);
-    beam.position.set(x - side * 0.6, 5.92, z + 0.8);
-    beam.target.position.set(x, 0.22, z);
-    scene.add(beam, beam.target);
     waypoints.push({
-      eye:new THREE.Vector3(-side * 0.42, 2.25, z + 4.25),
-      target:new THREE.Vector3(x * 0.56, 2.7, z - 2.2)
+      eye:new THREE.Vector3(-side*.65,2.03,z+4.4),
+      target:new THREE.Vector3(x*.88,1.85,z-.85)
     });
   }
 
@@ -164,8 +315,8 @@ export function createMuseum(canvas) {
     eye.lerpVectors(waypoints[a].eye, waypoints[b].eye, distance);
     target.lerpVectors(waypoints[a].target, waypoints[b].target, steering);
     if (width < 680) {
-      target.x *= 1.7;
-      target.z += 1.15;
+      target.x *= 1.13;
+      target.z += .5;
     }
     camera.position.copy(eye);
     camera.lookAt(target);
@@ -176,7 +327,11 @@ export function createMuseum(canvas) {
     tiles.dispose();
     geometries.forEach((geometry) => geometry.dispose());
     materials.forEach((material) => material.dispose());
-    mineral.dispose();
+    textures.forEach(({map,bumpMap})=>{map.dispose();bumpMap.dispose();});
+    exhibit.dispose();
+    environment.dispose();
+    contactMap.dispose();
+    scene.traverse((object)=>object.shadow?.dispose());
     renderer.dispose();
     renderer.forceContextLoss();
   } };

@@ -19,7 +19,8 @@ window.BulbarriesMuseum = (zones, escape) => {
           <a class="museum-store" href="#/catalog">Каталог <span aria-hidden="true">↗</span></a>
           <div class="museum-labels">
             ${zones.map((zone, i) => `<div class="museum-label" data-zone="${i}" ${i ? 'hidden' : ''}>
-              <h2>${escape(zone.category)}</h2>
+              <p class="museum-category">${escape(zone.category)}</p>
+              <h2>${escape(zone.name)}</h2>
               <a href="#/catalog/${escape(zone.product)}">О предмете <span aria-hidden="true">↗</span></a>
               <a href="#/collections/${escape(zone.group)}">Смотреть раздел <span aria-hidden="true">↗</span></a>
             </div>`).join('')}
@@ -49,7 +50,8 @@ window.BulbarriesMuseum = (zones, escape) => {
     let hall;
     let pending = false;
     let active = -1;
-    let videoTime = 1.75;
+    let videoTime = 0;
+    let cameraPosition;
 
     function seek() {
       if (video.readyState >= 1 && !video.seeking && Math.abs(video.currentTime - videoTime) > 0.045) {
@@ -78,7 +80,9 @@ window.BulbarriesMuseum = (zones, escape) => {
       filmView.style.setProperty('--wash', reduced ? 0.16 : clamp((p - 0.83) / 0.17));
       filmView.style.setProperty('--hint', 1 - clamp(p * 4));
       if (Number.isFinite(video.duration) && !reduced) {
-        videoTime = 1.75 + p * Math.max(0, video.duration - 1.97);
+        const duration = Math.max(0, video.duration - 0.125);
+        const firstMotion = 0.085 * (1 - Math.exp(-p * 12));
+        videoTime = Math.min(duration, duration * (p * .915 + firstMotion));
         seek();
       }
 
@@ -92,7 +96,13 @@ window.BulbarriesMuseum = (zones, escape) => {
         labels.forEach((label, i) => { label.hidden = i !== active; });
         stops.forEach((button, i) => button.setAttribute('aria-pressed', i === active));
       }
-      if (hall && bounds.top < innerHeight && bounds.bottom > 0) hall.draw(reduced ? active : position);
+      if (hall && bounds.top < innerHeight && bounds.bottom > 0) {
+        const previous = cameraPosition ?? position;
+        cameraPosition = reduced || Math.abs(previous - position) < .003 ? (reduced ? active : position)
+          : previous + (position - previous) * .19;
+        hall.draw(cameraPosition);
+        if (!reduced && cameraPosition !== position) schedule();
+      }
     }
 
     function schedule() {
