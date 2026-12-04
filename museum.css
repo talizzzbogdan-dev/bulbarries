@@ -181,3 +181,6 @@ body:not(.is-immersive) .site-header,
     bottom: max(18px,env(safe-area-inset-bottom));
   }
 }
+@media (max-width: 380px) {
+  .catalog-tools .select-sm { min-width: 0; }
+}
