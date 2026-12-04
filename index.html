@@ -631,15 +631,14 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
 <a class="skip-link" href="#view">К содержимому</a>
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="#/" data-nav="home" aria-label="Bulbarries — на главную"><span class="brand-mark"></span><span class="brand-name">Bulbarries</span></a>
+    <a class="brand" href="#/" data-nav="home" aria-label="Bulbarries — на главную"><span class="brand-mark"></span><span class="brand-name">Bulbarries.by</span></a>
     <nav class="primary-nav" aria-label="Основная навигация"><ul>
-      <li><a href="#/catalog" data-nav="catalog">Каталог</a></li>
       <li><a href="#/museum" data-nav="museum">Музей</a></li>
-      <li><a href="#/collections" data-nav="collections">Разделы</a></li>
-      <li><a href="#/about" data-nav="about">О бренде</a></li>
-      <li><a href="#/delivery" data-nav="delivery">Доставка</a></li>
+      <li><a href="#/catalog" data-nav="catalog">Каталог</a></li>
+      <li><a href="#/about" data-nav="about">О нас</a></li>
       <li><a href="#/contact" data-nav="contact">Контакты</a></li>
     </ul></nav>
+    <a class="header-catalog-quick" href="#/catalog" data-nav="catalog">Каталог</a>
     <div class="header-actions">
       <button class="icon-btn menu-toggle" type="button" data-open="mobile-nav" aria-expanded="false" aria-controls="mobile-nav" aria-label="Меню"><svg class="i" data-ic="menu"></svg></button>
       <button class="icon-btn" type="button" data-open="search-panel" aria-expanded="false" aria-controls="search-panel" aria-label="Поиск"><svg class="i" data-ic="search"></svg></button>
@@ -673,7 +672,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
       <a href="#/museum" data-close>Музей<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/catalog" data-close>Каталог<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/collections" data-close>Разделы<svg class="i" data-ic="arrow"></svg></a>
-      <a href="#/about" data-close>О бренде<svg class="i" data-ic="arrow"></svg></a>
+      <a href="#/about" data-close>О нас<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/delivery" data-close>Доставка<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/contact" data-close>Контакты<svg class="i" data-ic="arrow"></svg></a>
     </nav>
@@ -1064,24 +1063,35 @@ function askPanel(p) {
 
 /* ---------- 8. Страницы ---------- */
 const PAGES = {};
+const featured = {
+  light:['pend-galka', 'pend-sota'],
+  furniture:['stol-sfera', 'stellazh-volier'],
+  decor:['figury-semya', 'zerkalo-oblako'],
+  garden:['kashpo-valun', 'sad-shary']
+};
 const museum = window.BulbarriesMuseum(GROUPS.map((group) => {
-  const exhibitId = group.id === 'decor' ? 'figury-semya' : group.cover;
-  const product = PRODUCTS.find((item) => item.img === exhibitId && item.group === group.id)
-    || PRODUCTS.find((item) => item.group === group.id);
-  return { category:group.name, group:group.id, product:product.id, name:product.name };
-}), esc);
+  const products = featured[group.id].map((id) => byId[id]).filter(Boolean);
+  return {
+    category:group.name,
+    group:group.id,
+    description:group.tagline,
+    products:products.map((product) => ({ id:product.id, name:product.name, image:src(product.img), position:product.pos }))
+  };
+}), esc, navigate);
 let unmountMuseum;
 
 
-PAGES.home = PAGES.landing = PAGES.museum = museum.render;
+PAGES.home = PAGES.landing = PAGES.museum = (parsed) => museum.render(PAGES.catalog(parsed, true));
 
-PAGES.catalog = (parsed) => {
+PAGES.catalog = (parsed, embedded = false) => {
   const q = parsed.params;
   F = { g: grpById[q.get('g')] ? q.get('g') : '', s: q.get('s') || '', m: new Set((q.get('m') || '').split(',').filter((x) => MATERIALS.includes(x))), q: q.get('q') || '', sort: q.get('sort') === 'az' ? 'az' : 'new' };
   if (F.s && !(F.g && grpById[F.g].subs.includes(F.s))) F.s = '';
-  return `<div class="container section-tight" style="padding-bottom:0">
-    ${crumbs([{ t:'Главная', href:'#/' }, { t:'Каталог' }])}
-    <h1 class="h1" id="page-title" tabindex="-1" style="margin-top:20px">Каталог</h1>
+  return `<div data-catalog-surface>
+  <div class="container section-tight" style="padding-bottom:0">
+    ${embedded ? '<h2 class="h1" id="collection-title" tabindex="-1">Каталог</h2>'
+      : `${crumbs([{ t:'Главная', href:'#/' }, { t:'Каталог' }])}
+        <h1 class="h1" id="page-title" tabindex="-1" style="margin-top:20px">Каталог</h1>`}
   </div>
   <section class="container" style="padding-top:28px"><div class="catalog-bar"><div class="chip-row" id="cat-chips"></div>
     <div class="catalog-tools"><button class="btn btn-secondary filters-toggle" type="button" data-open="filters" aria-controls="filters" aria-expanded="false" style="min-height:40px;padding:0 16px">${ic('filter', 'i-sm')}Фильтры</button>
@@ -1094,7 +1104,7 @@ PAGES.catalog = (parsed) => {
       </aside>
       <div class="catalog-main" id="catalog-main"></div>
     </div>
-  </section>`;
+  </section></div>`;
 };
 let F = { g:'', s:'', m:new Set(), q:'', sort:'new' };
 function filtered() {
@@ -1106,7 +1116,8 @@ function filtered() {
 function syncCatalogUrl() {
   const p = new URLSearchParams();
   if (F.g) p.set('g', F.g); if (F.s) p.set('s', F.s); if (F.m.size) p.set('m', [...F.m].join(',')); if (F.q) p.set('q', F.q); if (F.sort !== 'new') p.set('sort', F.sort);
-  const h = '#/catalog' + (p.toString() ? '?' + p.toString() : '');
+  const path = current.page === 'catalog' ? '#/catalog' : currentPath.split('?')[0];
+  const h = path + (p.toString() ? '?' + p.toString() : '');
   currentPath = h;
   try { history.replaceState(null, '', h); } catch (e) { /* песочница */ }
 }
@@ -1270,7 +1281,13 @@ const NAV_OF = { product:'catalog', catalog:'catalog', collection:'collections',
 let current = { page:null };
 let currentPath = location.hash.startsWith('#/') ? location.hash : '#/';
 function navigate(hash) {
-  if (hash === currentPath) { window.scrollTo({ top:0, behavior: reduceMotion ? 'auto' : 'smooth' }); closeSheet(false); return; }
+  if (hash === currentPath) {
+    const behavior = reduceMotion ? 'instant' : 'smooth';
+    if (hash === '#/museum') $('.museum-passage')?.scrollIntoView({ behavior });
+    else window.scrollTo({ top:0, behavior });
+    closeSheet(false);
+    return;
+  }
   currentPath = hash;
   try { history.pushState(null, '', hash); } catch (e) { /* песочница: состояние живёт в JS */ }
   route(false);
@@ -1293,10 +1310,12 @@ function route(initial) {
   const parsed = parseHash();
   const r = resolve(parsed);
   closeSheet(false);
+  clearTimeout(F._t);
   unmountMuseum?.();
   unmountMuseum = undefined;
   const immersive = ['home', 'landing', 'museum'].includes(r.page);
   document.body.classList.toggle('is-immersive', immersive);
+  document.body.classList.remove('is-in-collection');
   const view = $('#view');
   view.innerHTML = `<section class="page is-active" data-page="${r.page}" id="page">${PAGES[r.page](parsed, r.arg)}</section>`;
   const page = $('#page');
@@ -1312,7 +1331,7 @@ function route(initial) {
   $$('[data-nav]').forEach((a) => { if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
   current = r;
-  if (immersive) unmountMuseum = museum.mount(page, r.page === 'museum');
+  if (immersive) unmountMuseum = museum.mount(page, r.page === 'museum', catalogMount, parsed.params.size > 0);
   if (!immersive && !initial && !reduceMotion) { page.classList.add('is-entering'); page.addEventListener('animationend', () => page.classList.remove('is-entering'), { once:true }); }
   observeReveals(page);
   if (!initial) { const h1 = $('h1', page); if (h1) h1.focus({ preventScroll:true }); }
@@ -1406,7 +1425,7 @@ document.addEventListener('click', (e) => {
     return;
   } else { $$('.hotspot[aria-expanded="true"]').forEach((h) => { h.setAttribute('aria-expanded', 'false'); h.nextElementSibling.classList.remove('is-open'); }); }
   /* каталог */
-  if (current.page === 'catalog') {
+  if (t.closest('[data-catalog-surface]')) {
     const g = t.closest('[data-g]'); if (g) { F.g = g.dataset.g; F.s = ''; catalogRefresh(); return; }
     const s = t.closest('[data-s]'); if (s && s.closest('#filters')) { F.s = s.dataset.s; catalogRefresh(); return; }
     const m = t.closest('[data-m]'); if (m) { const k = m.dataset.m; if (F.m.has(k)) F.m.delete(k); else F.m.add(k); catalogRefresh(); return; }

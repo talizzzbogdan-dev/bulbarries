@@ -1,6 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js';
 
 import { createExhibits } from './museum-exhibits.js';
+import { createShowcases } from './museum-showcases.js';
 
 function stoneMaps(renderer, kind) {
   const size = 384;
@@ -84,7 +85,7 @@ function reflectedLight(renderer) {
   return environment;
 }
 
-export function createMuseum(canvas) {
+export function createMuseum(canvas, zones, schedule) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'low-power' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -119,12 +120,10 @@ export function createMuseum(canvas) {
   const floor = stone('travertine', { color:0xcac5bb, roughness:.86, bumpScale:.022 });
   const slate = stone('concrete', { color:0x9f958a, roughness:1, bumpScale:.045 });
   const ceiling = stone('plaster', { color:0xf0f0ec, roughness:1, bumpScale:.034, side:THREE.DoubleSide });
-  const ceramic = stone('black', { color:0x635d55, roughness:.79, bumpScale:.032 });
+  const ceramic = stone('black', { color:0x797470, roughness:.91, bumpScale:.036 });
   const travertine = stone('travertine', { roughness:.85, bumpScale:.051 });
   const plaster = stone('plaster', { roughness:.96, bumpScale:.019 });
   const concrete = stone('concrete', { color:0xd9cbb9, roughness:1, bumpScale:.095 });
-  const amber = surface({ color:0xdd8631, emissive:0xff9b40, emissiveIntensity:2, roughness:.74 });
-  const interior = surface({ color:0x3e332a, roughness:1 });
   const skylight = surface({ color:0xffe6c1, emissive:0xffe8c1, emissiveIntensity:1.75, roughness:.9 });
   const contactPixels = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) {
@@ -141,7 +140,8 @@ export function createMuseum(canvas) {
   const contactMaterial = new THREE.MeshBasicMaterial({ map:contactMap, transparent:true, depthWrite:false });
   materials.push(contactMaterial);
   const contactPlane = new THREE.PlaneGeometry(1,1);
-  const exhibit = createExhibits({ ceramic, amber, travertine, plaster, concrete, interior });
+  const exhibit = createExhibits([ceramic, travertine, plaster, concrete]);
+  const showcases = createShowcases(zones, (cabinet) => scene.add(cabinet), schedule);
   const box = new THREE.BoxGeometry(1,1,1);
   const geometries = new Set([box,contactPlane]);
 
@@ -254,7 +254,7 @@ export function createMuseum(canvas) {
   }
 
   const waypoints = [];
-  const levels = [.26,.29,.88,.18];
+  const levels = [.38,.47,.65,.36];
   for (let i = 0; i < 4; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const z = -2.6 - i * 9;
@@ -263,11 +263,9 @@ export function createMuseum(canvas) {
     const wide = [2.26,2.37,1.72,2.85][i];
     plinthAt(x,z,wide,level,i===2?slate:trim);
     block(x,.025,z,wide+.045,.05,1.98,slate);
-    if (i===1) contact(x-.16,level,z+.05,.86,.72);
-    if (i===2) contact(x+.05,level,z,1.38,1.07);
-    if (i===3) contact(x+.12,level,z,2.4,1.58);
+    contact(x,level,z,1.38,1.04);
     const object = exhibit.groups[i];
-    object.position.set(x,i===0?0:level,z);
+    object.position.set(x,level-.06,z);
     scene.add(object);
 
     block(x,5.96,z,.54,.11,2.3,slate);
@@ -285,8 +283,8 @@ export function createMuseum(canvas) {
     scene.add(beam,beam.target);
 
     waypoints.push({
-      eye:new THREE.Vector3(-side*.65,2.03,z+4.4),
-      target:new THREE.Vector3(x*.88,1.85,z-.85)
+      eye:new THREE.Vector3(-side*.34,2.19,z+4.75),
+      target:new THREE.Vector3(side*2.15,1.72,z-1.10)
     });
   }
 
@@ -305,7 +303,7 @@ export function createMuseum(canvas) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 680 ? 1.35 : 1.6));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
-      camera.fov = width < 680 ? 68 : 51;
+      camera.fov = width < 680 ? 69 : 48;
       camera.updateProjectionMatrix();
     }
     const a = Math.floor(position);
@@ -315,20 +313,40 @@ export function createMuseum(canvas) {
     eye.lerpVectors(waypoints[a].eye, waypoints[b].eye, distance);
     target.lerpVectors(waypoints[a].target, waypoints[b].target, steering);
     if (width < 680) {
-      target.x *= 1.13;
-      target.z += .5;
+      target.x *= .99;
+      target.y = 1.56;
+      eye.z += 2.25;
     }
     camera.position.copy(eye);
     camera.lookAt(target);
+    const index = Math.round(position);
+    showcases.load(index);
+    if (index+1 < zones.length) showcases.load(index+1);
+    if (index > 0) showcases.load(index-1);
     renderer.render(scene, camera);
   }
 
-  return { draw, dispose() {
+  const picker = new THREE.Raycaster();
+  const point = new THREE.Vector2();
+  const projected = new THREE.Vector3();
+  return { draw,
+    plaque(index) {
+      projected.copy(showcases.cases[index].anchor).project(camera);
+      return { x:(projected.x+1)*50, y:(1-projected.y)*50 };
+    },
+    pick(clientX,clientY) {
+      const area = canvas.getBoundingClientRect();
+      point.set((clientX-area.left)/area.width*2-1,-((clientY-area.top)/area.height*2-1));
+      picker.setFromCamera(point,camera);
+      return picker.intersectObjects(showcases.photographs)[0]?.object.userData.product;
+    },
+    dispose() {
     tiles.dispose();
     geometries.forEach((geometry) => geometry.dispose());
     materials.forEach((material) => material.dispose());
     textures.forEach(({map,bumpMap})=>{map.dispose();bumpMap.dispose();});
     exhibit.dispose();
+    showcases.dispose();
     environment.dispose();
     contactMap.dispose();
     scene.traverse((object)=>object.shadow?.dispose());

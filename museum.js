@@ -1,14 +1,14 @@
-window.BulbarriesMuseum = (zones, escape) => {
-  const film = './gravity-scroll.mp4';
+window.BulbarriesMuseum = (zones, escape, navigate) => {
+  const fallback = './gravity-scroll.mp4';
+  const detail = './gravity-detail-av1.mp4';
 
-  function render() {
+  function render(catalogue) {
     return `<div class="exhibition">
       <section class="film-passage" aria-label="Входная сцена Bulbarries">
         <div class="film-view">
-          <video class="film-motion" src="${film}" poster="gravity-opening.jpg" muted playsinline preload="metadata" aria-hidden="true"></video>
+          <video class="film-motion" poster="gravity-opening.jpg" muted playsinline preload="metadata" aria-hidden="true"></video>
           <div class="film-wash" aria-hidden="true"></div>
           <h1 class="film-wordmark" id="page-title" tabindex="-1">Bulbarries<span>.by</span></h1>
-          <a class="film-store" href="#/catalog">Каталог <span aria-hidden="true">↗</span></a>
           <button class="film-enter" type="button" data-enter>Войти в музей <span aria-hidden="true">↓</span></button>
         </div>
       </section>
@@ -16,25 +16,27 @@ window.BulbarriesMuseum = (zones, escape) => {
         <div class="museum-view">
           <canvas class="museum-canvas" aria-hidden="true"></canvas>
           <div class="museum-shade"></div>
-          <a class="museum-store" href="#/catalog">Каталог <span aria-hidden="true">↗</span></a>
           <div class="museum-labels">
-            ${zones.map((zone, i) => `<div class="museum-label" data-zone="${i}" ${i ? 'hidden' : ''}>
-              <p class="museum-category">${escape(zone.category)}</p>
-              <h2>${escape(zone.name)}</h2>
-              <a href="#/catalog/${escape(zone.product)}">О предмете <span aria-hidden="true">↗</span></a>
-              <a href="#/collections/${escape(zone.group)}">Смотреть раздел <span aria-hidden="true">↗</span></a>
-            </div>`).join('')}
+            ${zones.map((zone, i) => `<article class="museum-label" data-zone="${i}" ${i ? 'hidden' : ''}>
+              <p class="museum-exhibit-name">Художественный экспонат</p>
+              <h2>${escape(zone.category)}</h2>
+              <p class="museum-description">${escape(zone.description)}</p>
+              <ul class="museum-products">${zone.products.map((product) => `<li><a href="#/catalog/${escape(product.id)}">${escape(product.name)} <span aria-hidden="true">↗</span></a></li>`).join('')}</ul>
+              <a class="museum-category-link" href="#/catalog?g=${escape(zone.group)}">Весь раздел <span aria-hidden="true">↗</span></a>
+            </article>`).join('')}
           </div>
           <nav class="museum-index" aria-label="Залы музея">
             ${zones.map((zone, i) => `<button type="button" data-stop="${i}" aria-label="${escape(zone.category)}" aria-pressed="${i === 0}">0${i + 1}</button>`).join('')}
           </nav>
           <p class="museum-unavailable" role="status" hidden>Трёхмерная сцена недоступна на этом устройстве.</p>
+          <div class="museum-exit" aria-hidden="true"></div>
         </div>
       </section>
+      <section class="exhibition-collection" aria-labelledby="collection-title">${catalogue}</section>
     </div>`;
   }
 
-  function mount(page, direct) {
+  function mount(page, direct, mountCatalogue, requestedFilter) {
     const controls = new AbortController();
     const options = { signal:controls.signal };
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,6 +44,8 @@ window.BulbarriesMuseum = (zones, escape) => {
     const filmView = page.querySelector('.film-view');
     const video = page.querySelector('video');
     const museumPassage = page.querySelector('.museum-passage');
+    const museumView = page.querySelector('.museum-view');
+    const storefront = page.querySelector('.exhibition-collection');
     const canvas = page.querySelector('canvas');
     const labels = [...page.querySelectorAll('[data-zone]')];
     const stops = [...page.querySelectorAll('[data-stop]')];
@@ -51,10 +55,19 @@ window.BulbarriesMuseum = (zones, escape) => {
     let pending = false;
     let active = -1;
     let videoTime = 0;
+    let sourceSet = false;
     let cameraPosition;
+    let catalogueMounted = false;
+
+    function startVideo() {
+      if (sourceSet || reduced) return;
+      sourceSet = true;
+      video.src = navigator.connection?.saveData || !video.canPlayType('video/mp4; codecs="av01.0.08M.08"')
+        ? fallback : detail;
+    }
 
     function seek() {
-      if (video.readyState >= 1 && !video.seeking && Math.abs(video.currentTime - videoTime) > 0.045) {
+      if (video.readyState >= 1 && !video.seeking && Math.abs(video.currentTime - videoTime) > .035) {
         video.currentTime = videoTime;
       }
     }
@@ -62,34 +75,52 @@ window.BulbarriesMuseum = (zones, escape) => {
     function startHall() {
       if (pending) return;
       pending = true;
-      import('./museum-world.js').then(({ createMuseum }) => {
+      Promise.all([import('./museum-world.js'),import('./museum-exhibits.js')]).then(([world,exhibits]) => {
         if (controls.signal.aborted) return;
-        hall = createMuseum(canvas);
+        hall = world.createMuseum(canvas,zones,schedule);
+        labels.forEach((label,i)=>{
+          label.querySelector('.museum-exhibit-name').textContent = 'Скульптура «'+exhibits.exhibitTitles[i]+'»';
+        });
         schedule();
       }).catch(() => {
         if (!controls.signal.aborted) page.querySelector('.museum-unavailable').hidden = false;
       });
     }
 
+    function catalogue() {
+      if (catalogueMounted) return;
+      catalogueMounted = true;
+      mountCatalogue();
+    }
+
+    function travel(bounds) {
+      return Math.max(1, bounds.height - museumView.offsetHeight * 1.55);
+    }
+
     function paint() {
       frame = 0;
       const filmBounds = filmPassage.getBoundingClientRect();
       const p = clamp(-filmBounds.top / Math.max(1, filmBounds.height - filmView.offsetHeight));
-      const title = clamp((p - 0.66) / 0.16);
+      if (filmBounds.bottom > 0) startVideo();
+      const title = clamp((p - .66) / .16);
       filmView.style.setProperty('--title', reduced ? 1 : title);
-      filmView.style.setProperty('--wash', reduced ? 0.16 : clamp((p - 0.83) / 0.17));
-      filmView.style.setProperty('--hint', 1 - clamp(p * 4));
+      filmView.style.setProperty('--wash', reduced ? .16 : clamp((p - .86) / .14));
       if (Number.isFinite(video.duration) && !reduced) {
-        const duration = Math.max(0, video.duration - 0.125);
-        const firstMotion = 0.085 * (1 - Math.exp(-p * 12));
-        videoTime = Math.min(duration, duration * (p * .915 + firstMotion));
+        const duration = Math.max(0, video.duration - .125);
+        videoTime = Math.min(duration, duration * (p * .915 + .085 * (1 - Math.exp(-p * 12))));
         seek();
       }
 
       const bounds = museumPassage.getBoundingClientRect();
-      if (bounds.top < innerHeight * 1.65) startHall();
-      const progress = clamp(-bounds.top / Math.max(1, bounds.height - canvas.parentElement.offsetHeight));
-      const position = progress * (zones.length - 1);
+      const storeBounds = storefront.getBoundingClientRect();
+      if (storeBounds.top < innerHeight * 2.45) catalogue();
+      document.body.classList.toggle('is-in-collection', storeBounds.top < innerHeight * .42);
+      if (bounds.top < innerHeight * 1.65 && bounds.bottom > 0) startHall();
+      const path = travel(bounds);
+      const distance = -bounds.top;
+      const position = clamp(distance/path) * (zones.length - 1);
+      const blend = clamp((distance - path) / Math.max(1,bounds.height-museumView.offsetHeight-path));
+      museumView.style.setProperty('--exit',reduced ? 0 : blend);
       const next = Math.round(position);
       if (next !== active) {
         active = next;
@@ -101,6 +132,9 @@ window.BulbarriesMuseum = (zones, escape) => {
         cameraPosition = reduced || Math.abs(previous - position) < .003 ? (reduced ? active : position)
           : previous + (position - previous) * .19;
         hall.draw(cameraPosition);
+        const point = hall.plaque(active);
+        museumView.style.setProperty('--plaque-x',clamp(point.x,16,84)+'%');
+        museumView.style.setProperty('--plaque-y',clamp(point.y,51,72)+'%');
         if (!reduced && cameraPosition !== position) schedule();
       }
     }
@@ -109,25 +143,37 @@ window.BulbarriesMuseum = (zones, escape) => {
       if (!frame) frame = requestAnimationFrame(paint);
     }
 
-    const enter = page.querySelector('[data-enter]');
-    const jump = (index, smooth = true) => {
+    function jump(index, smooth = true) {
       const bounds = museumPassage.getBoundingClientRect();
-      const distance = bounds.height - canvas.parentElement.offsetHeight;
       window.scrollTo({
-        top:window.scrollY + bounds.top + distance * index / (zones.length - 1),
+        top:window.scrollY + bounds.top + travel(bounds)*index/(zones.length-1),
         behavior:!reduced && smooth ? 'smooth' : 'instant'
       });
-    };
-    enter.addEventListener('click', () => {
+    }
+
+    page.querySelector('[data-enter]').addEventListener('click', () => {
       jump(0);
       stops[0].focus({ preventScroll:true });
     }, options);
     stops.forEach((button, i) => button.addEventListener('click', () => jump(i), options));
+    canvas.addEventListener('click',(event)=>{
+      const id = hall?.pick(event.clientX,event.clientY);
+      if (id) navigate('#/catalog/'+id);
+    },options);
+    canvas.addEventListener('pointermove',(event)=>{
+      canvas.style.cursor = hall?.pick(event.clientX,event.clientY) ? 'pointer' : '';
+    },options);
     video.addEventListener('loadedmetadata', schedule, options);
     video.addEventListener('seeked', seek, options);
+    video.addEventListener('error',()=>{
+      if (video.getAttribute('src')===detail) video.src = fallback;
+    },options);
     window.addEventListener('scroll', schedule, { ...options, passive:true });
     window.addEventListener('resize', schedule, options);
-    if (direct) jump(0, false);
+    if (requestedFilter) {
+      catalogue();
+      storefront.scrollIntoView();
+    } else if (direct) jump(0, false);
     schedule();
 
     return () => {
