@@ -1,99 +1,132 @@
-window.BulbarriesMuseum = (exhibits, escape) => {
-  const poster = './Изображение ChatGPT 4 дек. 2026 г., 18_59_47.png';
-  const film = './kling_20261204_VIDEO_Create_a_1_5987_0.mp4';
+window.BulbarriesMuseum = (zones, escape) => {
+  const film = './gravity-scroll.mp4';
 
   function render() {
-    return `<div class="container museum">
-      <header class="museum-header">
-        <h1 class="h1" id="page-title" tabindex="-1">Галерея Bulbarries</h1>
-        <a class="text-link" href="#/catalog">Весь каталог <span aria-hidden="true">↗</span></a>
-      </header>
-      <div class="museum-layout">
-        <div class="museum-stage" aria-hidden="true">
-          <div class="museum-room">
-            <div class="museum-floor"></div>
-            <div class="museum-wall museum-wall-left"></div>
-            <div class="museum-wall museum-wall-right"></div>
-            ${exhibits.map((exhibit, index) => `<figure class="museum-frame" style="--offset:${index}">
-              <img src="${escape(exhibit.image)}" alt="" style="object-position:${escape(exhibit.pos)}" decoding="async">
-            </figure>`).join('')}
-          </div>
+    return `<div class="exhibition">
+      <section class="film-passage" aria-label="Входная сцена Bulbarries">
+        <div class="film-view">
+          <video class="film-motion" src="${film}" poster="gravity-opening.jpg" muted playsinline preload="metadata" aria-hidden="true"></video>
+          <div class="film-wash" aria-hidden="true"></div>
+          <h1 class="film-wordmark" id="page-title" tabindex="-1">Bulbarries<span>.by</span></h1>
+          <a class="film-store" href="#/catalog">Каталог <span aria-hidden="true">↗</span></a>
+          <button class="film-enter" type="button" data-enter>Войти в музей <span aria-hidden="true">↓</span></button>
         </div>
-        <div class="museum-details">
-          <div class="museum-categories" role="group" aria-label="Категории галереи">
-            ${exhibits.map((exhibit, index) => `<button type="button" data-exhibit="${index}" aria-pressed="${index === 0}">${escape(exhibit.category)}</button>`).join('')}
+      </section>
+      <section class="museum-passage" aria-label="Музей Bulbarries">
+        <div class="museum-view">
+          <canvas class="museum-canvas" aria-hidden="true"></canvas>
+          <div class="museum-shade"></div>
+          <a class="museum-store" href="#/catalog">Каталог <span aria-hidden="true">↗</span></a>
+          <div class="museum-labels">
+            ${zones.map((zone, i) => `<div class="museum-label" data-zone="${i}" ${i ? 'hidden' : ''}>
+              <h2>${escape(zone.category)}</h2>
+              <a href="#/catalog/${escape(zone.product)}">О предмете <span aria-hidden="true">↗</span></a>
+              <a href="#/collections/${escape(zone.group)}">Смотреть раздел <span aria-hidden="true">↗</span></a>
+            </div>`).join('')}
           </div>
-          <div class="museum-caption" aria-live="polite" aria-atomic="true">
-            <h2 class="h2" data-exhibit-name></h2>
-            <p data-exhibit-material></p>
-          </div>
-          <a class="text-link" data-exhibit-link href="#/catalog">О предмете <span aria-hidden="true">↗</span></a>
-          <div class="museum-arrows" role="group" aria-label="Переключение экспонатов">
-            <button type="button" data-step="-1" aria-label="Предыдущий экспонат">←</button>
-            <button type="button" data-step="1" aria-label="Следующий экспонат">→</button>
-          </div>
+          <nav class="museum-index" aria-label="Залы музея">
+            ${zones.map((zone, i) => `<button type="button" data-stop="${i}" aria-label="${escape(zone.category)}" aria-pressed="${i === 0}">0${i + 1}</button>`).join('')}
+          </nav>
+          <p class="museum-unavailable" role="status" hidden>Трёхмерная сцена недоступна на этом устройстве.</p>
         </div>
-      </div>
-      <section class="museum-film" aria-labelledby="museum-film-title">
-        <h2 class="h2" id="museum-film-title">Фильм Bulbarries</h2>
-        <button class="museum-play" type="button" data-film>
-          <img src="${poster}" alt="" loading="lazy">
-          <span>Смотреть фильм <span aria-hidden="true">▶</span></span>
-        </button>
-        <p data-film-error role="status" hidden></p>
       </section>
     </div>`;
   }
 
-  function mount(page) {
-    const buttons = [...page.querySelectorAll('[data-exhibit]')];
-    const frames = [...page.querySelectorAll('.museum-frame')];
-    const caption = page.querySelector('[data-exhibit-name]');
-    const material = page.querySelector('[data-exhibit-material]');
-    const link = page.querySelector('[data-exhibit-link]');
-    let active = 0;
+  function mount(page, direct) {
+    const controls = new AbortController();
+    const options = { signal:controls.signal };
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const filmPassage = page.querySelector('.film-passage');
+    const filmView = page.querySelector('.film-view');
+    const video = page.querySelector('video');
+    const museumPassage = page.querySelector('.museum-passage');
+    const canvas = page.querySelector('canvas');
+    const labels = [...page.querySelectorAll('[data-zone]')];
+    const stops = [...page.querySelectorAll('[data-stop]')];
+    const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
+    let frame = 0;
+    let hall;
+    let pending = false;
+    let active = -1;
+    let videoTime = 1.75;
 
-    function select(index) {
-      active = (index + exhibits.length) % exhibits.length;
-      const exhibit = exhibits[active];
-      frames.forEach((frame, position) => {
-        frame.style.setProperty('--offset', position - active);
-        frame.classList.toggle('is-current', position === active);
-      });
-      buttons.forEach((button, position) => button.setAttribute('aria-pressed', position === active));
-      caption.textContent = exhibit.name;
-      material.textContent = exhibit.material;
-      link.href = `#/catalog/${exhibit.id}`;
+    function seek() {
+      if (video.readyState >= 1 && !video.seeking && Math.abs(video.currentTime - videoTime) > 0.045) {
+        video.currentTime = videoTime;
+      }
     }
 
-    buttons.forEach((button, index) => button.addEventListener('click', () => select(index)));
-    page.querySelectorAll('[data-step]').forEach((button) => {
-      button.addEventListener('click', () => select(active + Number(button.dataset.step)));
-    });
-    select(0);
-
-    const play = page.querySelector('[data-film]');
-    const error = page.querySelector('[data-film-error]');
-    play.addEventListener('click', () => {
-      const video = document.createElement('video');
-      video.controls = true;
-      video.playsInline = true;
-      video.poster = poster;
-      video.src = film;
-      video.setAttribute('aria-label', 'Фильм Bulbarries');
-      error.hidden = true;
-      video.addEventListener('error', () => {
-        video.replaceWith(play);
-        error.textContent = 'Не удалось загрузить фильм. Попробуйте ещё раз.';
-        error.hidden = false;
-        play.focus();
-      }, { once:true });
-      play.replaceWith(video);
-      video.focus();
-      video.play().catch(() => {
-        // Если браузер остановил запуск, фильм можно запустить кнопкой плеера.
+    function startHall() {
+      if (pending) return;
+      pending = true;
+      import('./museum-world.js').then(({ createMuseum }) => {
+        if (controls.signal.aborted) return;
+        hall = createMuseum(canvas);
+        schedule();
+      }).catch(() => {
+        if (!controls.signal.aborted) page.querySelector('.museum-unavailable').hidden = false;
       });
-    });
+    }
+
+    function paint() {
+      frame = 0;
+      const filmBounds = filmPassage.getBoundingClientRect();
+      const p = clamp(-filmBounds.top / Math.max(1, filmBounds.height - filmView.offsetHeight));
+      const title = clamp((p - 0.66) / 0.16);
+      filmView.style.setProperty('--title', reduced ? 1 : title);
+      filmView.style.setProperty('--wash', reduced ? 0.16 : clamp((p - 0.83) / 0.17));
+      filmView.style.setProperty('--hint', 1 - clamp(p * 4));
+      if (Number.isFinite(video.duration) && !reduced) {
+        videoTime = 1.75 + p * Math.max(0, video.duration - 1.97);
+        seek();
+      }
+
+      const bounds = museumPassage.getBoundingClientRect();
+      if (bounds.top < innerHeight * 1.65) startHall();
+      const progress = clamp(-bounds.top / Math.max(1, bounds.height - canvas.parentElement.offsetHeight));
+      const position = progress * (zones.length - 1);
+      const next = Math.round(position);
+      if (next !== active) {
+        active = next;
+        labels.forEach((label, i) => { label.hidden = i !== active; });
+        stops.forEach((button, i) => button.setAttribute('aria-pressed', i === active));
+      }
+      if (hall && bounds.top < innerHeight && bounds.bottom > 0) hall.draw(reduced ? active : position);
+    }
+
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(paint);
+    }
+
+    const enter = page.querySelector('[data-enter]');
+    const jump = (index, smooth = true) => {
+      const bounds = museumPassage.getBoundingClientRect();
+      const distance = bounds.height - canvas.parentElement.offsetHeight;
+      window.scrollTo({
+        top:window.scrollY + bounds.top + distance * index / (zones.length - 1),
+        behavior:!reduced && smooth ? 'smooth' : 'instant'
+      });
+    };
+    enter.addEventListener('click', () => {
+      jump(0);
+      stops[0].focus({ preventScroll:true });
+    }, options);
+    stops.forEach((button, i) => button.addEventListener('click', () => jump(i), options));
+    video.addEventListener('loadedmetadata', schedule, options);
+    video.addEventListener('seeked', seek, options);
+    window.addEventListener('scroll', schedule, { ...options, passive:true });
+    window.addEventListener('resize', schedule, options);
+    if (direct) jump(0, false);
+    schedule();
+
+    return () => {
+      controls.abort();
+      cancelAnimationFrame(frame);
+      hall?.dispose();
+      video.removeAttribute('src');
+      video.load();
+    };
   }
 
   return { render, mount };

@@ -634,7 +634,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
     <a class="brand" href="#/" data-nav="home" aria-label="Bulbarries — на главную"><span class="brand-mark"></span><span class="brand-name">Bulbarries</span></a>
     <nav class="primary-nav" aria-label="Основная навигация"><ul>
       <li><a href="#/catalog" data-nav="catalog">Каталог</a></li>
-      <li><a href="#/museum" data-nav="museum">Галерея</a></li>
+      <li><a href="#/museum" data-nav="museum">Музей</a></li>
       <li><a href="#/collections" data-nav="collections">Разделы</a></li>
       <li><a href="#/about" data-nav="about">О бренде</a></li>
       <li><a href="#/delivery" data-nav="delivery">Доставка</a></li>
@@ -670,7 +670,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
   <div class="drawer-head"><span class="drawer-title">Меню</span><button class="icon-btn" type="button" data-close aria-label="Закрыть"><svg class="i" data-ic="close"></svg></button></div>
   <div class="drawer-body">
     <nav class="mobile-nav-list" aria-label="Мобильная навигация">
-      <a href="#/museum" data-close>Галерея<svg class="i" data-ic="arrow"></svg></a>
+      <a href="#/museum" data-close>Музей<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/catalog" data-close>Каталог<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/collections" data-close>Разделы<svg class="i" data-ic="arrow"></svg></a>
       <a href="#/about" data-close>О бренде<svg class="i" data-ic="arrow"></svg></a>
@@ -1067,110 +1067,12 @@ const PAGES = {};
 const museum = window.BulbarriesMuseum(GROUPS.map((group) => {
   const product = PRODUCTS.find((item) => item.img === group.cover && item.group === group.id)
     || PRODUCTS.find((item) => item.group === group.id);
-  return { ...product, category:group.name, image:src(product.img) };
+  return { category:group.name, group:group.id, product:product.id };
 }), esc);
-PAGES.museum = museum.render;
+let unmountMuseum;
 
-function heroHTML() {
-  return `<div class="container hero-wrap"><div class="hero">
-    <div class="hero-copy">
-      <p class="hero-eyebrow hero-fade" style="--i:0">Мастерская предметов для дома и сада</p>
-      <h1 class="hero-title" id="page-title" tabindex="-1">
-        <span class="hero-line"><span style="--i:0">Вещи,</span></span>
-        <span class="hero-line"><span style="--i:1">сделанные</span></span>
-        <span class="hero-line"><span style="--i:2">руками.</span></span>
-      </h1>
-      <p class="hero-sub hero-fade" style="--i:1">Светильники, мебель и декор малыми партиями. У каждого предмета свой характер.</p>
-      <a class="text-link museum-entry hero-fade" style="--i:2" href="#/museum">Войти в галерею ${ic('arrow')}</a>
-      <form class="hero-search hero-fade" style="--i:2" role="search" data-form="hero-search" novalidate>
-        <label class="sr-only" for="hero-q">Найти предмет</label>
-        <input id="hero-q" name="q" type="search" placeholder="Найти предмет" autocomplete="off">
-        <button type="submit" aria-label="Искать">${ic('search')}</button>
-      </form>
-      <nav class="hero-pills hero-fade" style="--i:3" aria-label="Разделы каталога">${GROUPS.map((g) => `<a href="#/collections/${g.id}">${g.name}</a>`).join('')}</nav>
-    </div>
-    <figure class="hero-photo"><img src="${src('pend-sota')}" width="1000" height="967" fetchpriority="high" decoding="async" alt="Подвесной светильник «Сота» с мелким сотовым рельефом на тёплой стене"></figure>
-    <ul class="hero-proof" aria-label="О мастерской">
-      <li>${ic('truck')}Доставка по Беларуси и СНГ</li>
-      <li>${ic('hand')}Ручная работа, малые партии</li>
-      <li>${ic('tag')}Цену подтверждаем под ваш заказ</li>
-    </ul>
-  </div></div>`;
-}
-function popularSection() {
-  const sets = [['new', 'Новинки'], ['light', 'Освещение'], ['home', 'Для дома'], ['garden', 'Для сада']];
-  return `<section class="section" aria-labelledby="popular-title"><div class="container">
-    <div class="section-head"><h2 class="h2 reveal" id="popular-title">Популярные предметы</h2>
-      <div class="popular-controls reveal" style="--i:1">
-        <div class="tabs" role="tablist" aria-label="Фильтр популярного" data-tabs>${sets.map(([k, l], i) => `<button role="tab" type="button" aria-selected="${i === 0}" ${i ? 'tabindex="-1"' : ''} data-set="${k}">${l}</button>`).join('')}</div>
-        <a class="text-link hide-sm" href="#/catalog">Весь каталог ${ic('arrow')}</a>
-      </div></div>
-    <div class="tab-panel" role="tabpanel" data-popular-grid>${grid(POPULAR.new())}</div>
-  </div></section>`;
-}
-function bentoSection() {
-  return `<section class="section-tight" aria-labelledby="bento-title"><div class="container">
-    <div class="section-head"><h2 class="h2 reveal" id="bento-title">Четыре раздела<br>мастерской</h2><a class="text-link reveal" style="--i:1" href="#/collections">Все разделы ${ic('arrow')}</a></div>
-    <div class="activity-grid">${GROUPS.map((g, i) => `<a class="activity-tile reveal" style="--i:${i}" href="#/collections/${g.id}">
-      <img src="${src(g.cover)}" alt="" loading="lazy" style="object-position:${byId[g.cover].pos}">
-      <div class="activity-body"><div><h3>${g.name}</h3><p>${esc(g.tagline)}</p></div><span class="activity-go">${ic('arrow')}</span></div></a>`).join('')}</div>
-  </div></section>`;
-}
-function spotlightSection() {
-  const p = byId['pend-galka'];
-  const hs = [
-    { x:'30%', y:'30%', t:'Стопка «камней»', d:'Каждый элемент лепится вручную, поэтому форма у каждого подвеса чуть своя.' },
-    { x:'52%', y:'66%', t:'Колокол из тёмной керамики', d:'Матовая поверхность с лёгкой зернистостью — как у речного камня.' },
-    { x:'50%', y:'91%', t:'Золотистое нутро', d:'Внутри колокол светлее: тёплый свет собирается в тёмной форме.' }
-  ];
-  return `<section class="section" aria-labelledby="spot-title"><div class="container"><div class="spotlight band-tint">
-    <div class="spotlight-media reveal">
-      <img src="${src(p.img)}" alt="${esc(p.name)}: подвесные светильники из тёмной керамики" loading="lazy" style="object-position:50% 62%">
-      ${hs.map((h, i) => `<button class="hotspot" type="button" style="--x:${h.x};--y:${h.y}" aria-expanded="false" aria-describedby="hs-${i}"><span class="sr-only">${h.t}</span></button><div class="hotspot-note" id="hs-${i}" role="tooltip" style="--x:${h.x};--y:${h.y}"><b>${h.t}</b>${h.d}</div>`).join('')}
-    </div>
-    <div class="spotlight-copy">
-      <p class="label reveal">Предмет сезона</p>
-      <h2 class="spotlight-title reveal" style="--i:1" id="spot-title">Галька</h2>
-      <p class="lead reveal" style="--i:2">Подвесные светильники из керамики ручной лепки. Тёмная форма, тёплое свечение и фактура речного камня. Хорошо работают группой на разной высоте.</p>
-      <dl class="spec-row reveal" style="--i:3"><div><dt>Материал</dt><dd>Керамика</dd></div><div><dt>Высота</dt><dd class="tnum">60–80 см</dd></div><div><dt>Свет</dt><dd>Тёплый</dd></div></dl>
-      <div class="spotlight-actions reveal" style="--i:4"><a class="btn btn-primary btn-lg" href="#/catalog/${p.id}">Узнать цену ${ic('arrow', 'i-arrow')}</a><a class="text-link" href="#/collections/light">Всё освещение ${ic('arrow')}</a></div>
-    </div></div></div></section>`;
-}
-function promiseSection() {
-  return `<section class="section-tight" aria-labelledby="promise-title"><div class="container"><div class="promise">
-    <div class="promise-head"><h2 class="h2 reveal" id="promise-title">Как мы работаем</h2><p class="reveal" style="--i:1">Каждый предмет делается в мастерской вручную. Поэтому мы честно говорим о цене и сроках до того, как вы платите.</p></div>
-    <ul class="promise-grid">
-      <li class="promise-card reveal" style="--i:0"><span class="promise-icon">${ic('hand')}</span><p class="promise-num">10–20</p><h3>Предметов в партии</h3><p>Малые партии, а часть изделий — единственный экземпляр. Рисунок камня, глазури и ткани не повторяется.</p></li>
-      <li class="promise-card reveal" style="--i:1"><span class="promise-icon">${ic('ruler')}</span><p class="promise-num">Под вас</p><h3>Размер и оттенок</h3><p>Напишите, что нужно: выше, ниже, светлее. Подтвердим, что возможно, и пересчитаем стоимость.</p></li>
-      <li class="promise-card reveal" style="--i:2"><span class="promise-icon">${ic('truck')}</span><p class="promise-num">РБ + СНГ</p><h3>Доставка</h3><p>Курьером по Беларуси и транспортной компанией в Россию и страны СНГ. Крупное упаковываем в жёсткую тару.</p></li>
-    </ul></div></div></section>`;
-}
-function workshopSection() {
-  return `<section class="section" aria-labelledby="visit-title"><div class="container"><div class="visit">
-    <figure class="visit-media reveal"><img src="${src('vaza-terra')}" alt="Керамика ручной лепки с фактурой шамота" loading="lazy"></figure>
-    <div class="visit-card card reveal" style="--i:1"><h2 class="h2" id="visit-title">Расскажем о предмете подробнее</h2>
-      <p>Нужна консультация по размеру, свету или сочетанию предметов — напишите в мастерскую. Присылаем дополнительные фото и видео изделий.</p>
-      <dl class="visit-facts"><div><dt>${ic('pin')}<span class="sr-only">Где</span></dt><dd>Мастерская в Беларуси</dd></div><div><dt>${ic('send')}<span class="sr-only">Telegram</span></dt><dd>Отвечаем в Telegram и Instagram</dd></div><div><dt>${ic('clock')}<span class="sr-only">Время ответа</span></dt><dd>Обычно в течение рабочего дня</dd></div></dl>
-      <div class="btn-row"><a class="btn btn-primary" href="#/contact">Написать нам</a><a class="btn btn-secondary" href="#/about">О бренде</a></div></div>
-  </div></div></section>`;
-}
-function faqSection() {
-  return `<section class="section-tight" aria-labelledby="faq-title"><div class="container"><div class="faq-split">
-    <div><h2 class="h2 reveal" id="faq-title">Частые вопросы</h2><p class="lead reveal" style="--i:1">Цена, оплата, доставка и сроки. Не нашли ответ — напишите, ответим лично.</p><a class="btn btn-secondary reveal" style="--i:2" href="#/delivery">Доставка и оплата</a></div>
-    <div class="reveal" style="--i:1">${accordion(FAQ, 'hq')}</div></div></div></section>`;
-}
 
-PAGES.home = () => `${heroHTML()}${popularSection()}${bentoSection()}${spotlightSection()}${promiseSection()}${workshopSection()}${faqSection()}${newsBand()}`;
-
-PAGES.landing = () => `${heroHTML()}${bentoSection()}
-  <section class="section lp-anchor" id="lp-collection"><div class="container">
-    <div class="section-head"><h2 class="h2 reveal">Вся коллекция</h2>
-      <div class="tabs reveal" role="tablist" aria-label="Раздел" data-tabs data-lp>${[['', 'Всё']].concat(GROUPS.map((g) => [g.id, g.name])).map(([k, l], i) => `<button role="tab" type="button" aria-selected="${i === 0}" ${i ? 'tabindex="-1"' : ''} data-lp-set="${k}">${l}</button>`).join('')}</div></div>
-    <div class="tab-panel" role="tabpanel" data-lp-grid>${grid(PRODUCTS, '')}</div></div></section>
-  ${spotlightSection()}${promiseSection()}${faqSection()}
-  <section class="section lp-anchor" id="lp-contact" aria-labelledby="lpc-title"><div class="container"><div class="contact-layout">
-    <div><h2 class="h2 reveal" id="lpc-title">Расскажите, что вам нужно</h2><p class="lead reveal" style="margin-top:18px">Опишите предмет, размер и срок. Ответим с точной стоимостью.</p></div>
-    ${contactForm()}</div></div></section>`;
+PAGES.home = PAGES.landing = PAGES.museum = museum.render;
 
 PAGES.catalog = (parsed) => {
   const q = parsed.params;
@@ -1362,7 +1264,7 @@ PAGES['not-found'] = (parsed) => `<div class="container"><div class="nf"><p clas
   <section class="section-tight"><div class="container"><div class="section-head"><h2 class="h2">Возможно, вам понравится</h2></div>${grid(POPULAR.new().slice(0, 4))}</div></section>`;
 
 /* ---------- 9. Роутер ---------- */
-const TITLES = { museum:'Галерея — Bulbarries', home:'Bulbarries — предметы для дома и сада ручной работы', landing:'Bulbarries — предметы для дома и сада ручной работы', catalog:'Каталог — Bulbarries', collections:'Разделы — Bulbarries', cart:'Корзина — Bulbarries', checkout:'Оформление — Bulbarries', saved:'Избранное — Bulbarries', about:'О бренде — Bulbarries', delivery:'Доставка и оплата — Bulbarries', contact:'Контакты — Bulbarries', 'not-found':'Страница не найдена — Bulbarries' };
+const TITLES = { museum:'Музей — Bulbarries', home:'Bulbarries — предметы для дома и сада ручной работы', landing:'Bulbarries — предметы для дома и сада ручной работы', catalog:'Каталог — Bulbarries', collections:'Разделы — Bulbarries', cart:'Корзина — Bulbarries', checkout:'Оформление — Bulbarries', saved:'Избранное — Bulbarries', about:'О бренде — Bulbarries', delivery:'Доставка и оплата — Bulbarries', contact:'Контакты — Bulbarries', 'not-found':'Страница не найдена — Bulbarries' };
 const NAV_OF = { product:'catalog', catalog:'catalog', collection:'collections', collections:'collections', landing:'home', checkout:'cart' };
 let current = { page:null };
 let currentPath = location.hash.startsWith('#/') ? location.hash : '#/';
@@ -1390,10 +1292,13 @@ function route(initial) {
   const parsed = parseHash();
   const r = resolve(parsed);
   closeSheet(false);
+  unmountMuseum?.();
+  unmountMuseum = undefined;
+  const immersive = ['home', 'landing', 'museum'].includes(r.page);
+  document.body.classList.toggle('is-immersive', immersive);
   const view = $('#view');
   view.innerHTML = `<section class="page is-active" data-page="${r.page}" id="page">${PAGES[r.page](parsed, r.arg)}</section>`;
   const page = $('#page');
-  if (r.page === 'museum') museum.mount(page);
   if (r.page === 'catalog') catalogMount();
   if (r.page === 'cart') renderCart();
   if (r.page === 'checkout') renderCheckout();
@@ -1406,7 +1311,8 @@ function route(initial) {
   $$('[data-nav]').forEach((a) => { if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
   current = r;
-  if (!initial && !reduceMotion) { page.classList.add('is-entering'); page.addEventListener('animationend', () => page.classList.remove('is-entering'), { once:true }); }
+  if (immersive) unmountMuseum = museum.mount(page, r.page === 'museum');
+  if (!immersive && !initial && !reduceMotion) { page.classList.add('is-entering'); page.addEventListener('animationend', () => page.classList.remove('is-entering'), { once:true }); }
   observeReveals(page);
   if (!initial) { const h1 = $('h1', page); if (h1) h1.focus({ preventScroll:true }); }
 }
