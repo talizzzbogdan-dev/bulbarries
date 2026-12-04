@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.m
 import { bayLayout } from './museum-camera.js';
 
 // Each cabinet presents two original catalogue photographs behind a shallow display reveal.
-export function createShowcases(zones, add, schedule) {
+export function createShowcases(zones, add, schedule, compact) {
   const cases = [];
   const photographs = [];
   const materials = [];
@@ -60,8 +60,8 @@ export function createShowcases(zones, add, schedule) {
       image.addEventListener('load', () => {
         if (disposed) return;
         const output = document.createElement('canvas');
-        output.width = 352;
-        output.height = 440;
+        output.width = compact ? 256 : 352;
+        output.height = compact ? 320 : 440;
         const context = output.getContext('2d',{alpha:false});
         const scale = Math.max(output.width/image.width,output.height/image.height);
         const [x,y] = product.position.split(' ').map((part)=>parseFloat(part)/100);

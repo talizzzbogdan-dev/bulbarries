@@ -166,3 +166,18 @@ body:not(.is-immersive) .site-header,
 @media (max-height: 650px) and (min-width: 681px) {
   .museum-labels { top: auto; bottom: 16px; }
 }
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .film-view { background-image: url("gravity-mobile-opening.jpg"); }
+}
+@media (max-width: 767px) {
+  .site-header .header-inner {
+    padding-inline: max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));
+  }
+  .museum-labels {
+    bottom: max(76px,calc(env(safe-area-inset-bottom) + 60px));
+  }
+  .museum-index {
+    bottom: max(18px,env(safe-area-inset-bottom));
+  }
+}

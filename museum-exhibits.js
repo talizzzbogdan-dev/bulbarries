@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.m
 
 // The V3 exhibit profiles, reconstructed from the catalogue photography.
 export const exhibitTitles = ['Галька','Сфера','Семья','Валун'];
-export function createExhibits({ ceramic, amber, travertine, plaster, concrete, interior }) {
+export function createExhibits({ ceramic, amber, travertine, plaster, concrete, interior }, compact) {
   const sources = [];
 
   function mesh(geometry, material, x = 0, y = 0, z = 0) {
@@ -15,13 +15,13 @@ export function createExhibits({ ceramic, amber, travertine, plaster, concrete, 
   }
 
   function roundedStone(x, y, z, width, height, depth, material) {
-    const stone = mesh(new THREE.SphereGeometry(1, 36, 24), material, x, y, z);
+    const stone = mesh(new THREE.SphereGeometry(1, compact ? 24 : 36, compact ? 16 : 24), material, x, y, z);
     stone.scale.set(width, height, depth);
     return stone;
   }
 
   function lathe(profile, material, segments = 64) {
-    return mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments), material);
+    return mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), compact ? Math.round(segments * .625) : segments), material);
   }
 
   const pendants = new THREE.Group();
@@ -61,7 +61,7 @@ export function createExhibits({ ceramic, amber, travertine, plaster, concrete, 
   ];
   const silhouette = new THREE.SplineCurve(curves.map(([h,r])=>new THREE.Vector2(r,h)));
   function figure(scale, x, z, rotation) {
-    const geometry = new THREE.LatheGeometry(silhouette.getPoints(53), 192);
+    const geometry = new THREE.LatheGeometry(silhouette.getPoints(compact ? 38 : 53), compact ? 96 : 192);
     const positions = geometry.attributes.position;
     for (let i=0; i<positions.count; i++) {
       const y = positions.getY(i);
