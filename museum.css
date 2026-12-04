@@ -81,7 +81,7 @@ body:not(.is-immersive) .site-header,
 .film-enter { top: auto; bottom: max(20px, env(safe-area-inset-bottom)); }
 .film-enter:hover, .film-enter:focus-visible { opacity: 1; }
 .film-enter span { margin-left: .4em; }
-.museum-passage { height: 445svh; }
+.museum-passage { height: 565svh; }
 .museum-view { background: #e4d8c6; color: #292016; }
 .museum-canvas { display: block; }
 .museum-shade {
@@ -94,9 +94,13 @@ body:not(.is-immersive) .site-header,
   top: min(var(--plaque-y,62%),calc(100% - 214px));
   width: min(295px,32vw);
   transform: translateX(-50%);
-  opacity: calc(1 - var(--exit,0));
+  opacity: calc((1 - var(--exit,0)) * var(--plaque-visible,0));
+  pointer-events: none;
   z-index: 1;
 }
+.is-facing-exhibit .museum-labels, .museum-labels:focus-within { pointer-events: auto; }
+.museum-labels:focus-within { opacity: 1; }
+.museum-view:has(.museum-unavailable:not([hidden])) .museum-labels { opacity: 1; pointer-events: auto; }
 .museum-label {
   background: #f0ece4f5;
   padding: clamp(12px,1.4vw,20px);

@@ -1,4 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js';
+import { bayLayout } from './museum-camera.js';
 
 // Each cabinet presents two original catalogue photographs behind a shallow display reveal.
 export function createShowcases(zones, add, schedule) {
@@ -14,10 +15,10 @@ export function createShowcases(zones, add, schedule) {
   geometries.push(unit);
 
   for (const [i,zone] of zones.entries()) {
-    const side = i%2===0?-1:1;
+    const placement = bayLayout(i).cabinet;
     const cabinet = new THREE.Group();
-    cabinet.position.set(side*.94,1.53,-3.96-i*9);
-    cabinet.rotation.y = -side*.13;
+    cabinet.position.set(placement.x,1.53,placement.z);
+    cabinet.rotation.y = placement.yaw;
     add(cabinet);
     function piece(material,x,y,z,w,h,d) {
       const mesh = new THREE.Mesh(unit,material);

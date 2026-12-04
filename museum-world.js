@@ -2,6 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.m
 
 import { createExhibits } from './museum-exhibits.js';
 import { createShowcases } from './museum-showcases.js';
+import { bayLayout, sampleCamera } from './museum-camera.js';
 
 function stoneMaps(renderer, kind) {
   const size = 384;
@@ -140,7 +141,7 @@ export function createMuseum(canvas, zones, schedule) {
   const contactMaterial = new THREE.MeshBasicMaterial({ map:contactMap, transparent:true, depthWrite:false });
   materials.push(contactMaterial);
   const contactPlane = new THREE.PlaneGeometry(1,1);
-  const exhibit = createExhibits([ceramic, travertine, plaster, concrete]);
+  const exhibit = createExhibits({ ceramic, amber:skylight, travertine, plaster, concrete, interior:ceramic });
   const showcases = createShowcases(zones, (cabinet) => scene.add(cabinet), schedule);
   const box = new THREE.BoxGeometry(1,1,1);
   const geometries = new Set([box,contactPlane]);
@@ -253,19 +254,16 @@ export function createMuseum(canvas, zones, schedule) {
     }
   }
 
-  const waypoints = [];
   const levels = [.38,.47,.65,.36];
   for (let i = 0; i < 4; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const z = -2.6 - i * 9;
-    const x = side * 3.45;
+    const { side, sculpture:{ x, z } } = bayLayout(i);
     const level = levels[i];
     const wide = [2.26,2.37,1.72,2.85][i];
     plinthAt(x,z,wide,level,i===2?slate:trim);
     block(x,.025,z,wide+.045,.05,1.98,slate);
     contact(x,level,z,1.38,1.04);
     const object = exhibit.groups[i];
-    object.position.set(x,level-.06,z);
+    object.position.set(x,i===0?0:level,z);
     scene.add(object);
 
     block(x,5.96,z,.54,.11,2.3,slate);
@@ -282,14 +280,8 @@ export function createMuseum(canvas, zones, schedule) {
     beam.shadow.bias=-.0002;
     scene.add(beam,beam.target);
 
-    waypoints.push({
-      eye:new THREE.Vector3(-side*.34,2.19,z+4.75),
-      target:new THREE.Vector3(side*2.15,1.72,z-1.10)
-    });
   }
 
-  const eye = new THREE.Vector3();
-  const target = new THREE.Vector3();
   let width = 0;
   let height = 0;
 
@@ -303,27 +295,18 @@ export function createMuseum(canvas, zones, schedule) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 680 ? 1.35 : 1.6));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
-      camera.fov = width < 680 ? 69 : 48;
+      const portraitFov = THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(25.5))/camera.aspect));
+      camera.fov = Math.min(101,Math.max(55,portraitFov));
       camera.updateProjectionMatrix();
     }
-    const a = Math.floor(position);
-    const b = Math.min(a + 1, waypoints.length - 1);
-    const distance = position - a;
-    const steering = THREE.MathUtils.smoothstep(distance, 0, 1);
-    eye.lerpVectors(waypoints[a].eye, waypoints[b].eye, distance);
-    target.lerpVectors(waypoints[a].target, waypoints[b].target, steering);
-    if (width < 680) {
-      target.x *= .99;
-      target.y = 1.56;
-      eye.z += 2.25;
-    }
-    camera.position.copy(eye);
-    camera.lookAt(target);
-    const index = Math.round(position);
+    const { index, attention, y, z, target } = sampleCamera(position, zones.length);
+    camera.position.set(0,y,z);
+    camera.lookAt(target.x,target.y,target.z);
     showcases.load(index);
     if (index+1 < zones.length) showcases.load(index+1);
     if (index > 0) showcases.load(index-1);
     renderer.render(scene, camera);
+    return { index, attention };
   }
 
   const picker = new THREE.Raycaster();

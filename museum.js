@@ -52,6 +52,14 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
     let frame = 0;
     let hall;
+    let rail;
+    const railReady = import('./museum-camera.js').then((module) => {
+      if (!controls.signal.aborted) {
+        rail = module;
+        schedule();
+      }
+      return module;
+    });
     let pending = false;
     let active = -1;
     let videoTime = 0;
@@ -79,7 +87,7 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
         if (controls.signal.aborted) return;
         hall = world.createMuseum(canvas,zones,schedule);
         labels.forEach((label,i)=>{
-          label.querySelector('.museum-exhibit-name').textContent = 'Скульптура «'+exhibits.exhibitTitles[i]+'»';
+          label.querySelector('.museum-exhibit-name').textContent = 'Экспонат «'+exhibits.exhibitTitles[i]+'»';
         });
         schedule();
       }).catch(() => {
@@ -118,24 +126,29 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       if (bounds.top < innerHeight * 1.65 && bounds.bottom > 0) startHall();
       const path = travel(bounds);
       const distance = -bounds.top;
-      const position = clamp(distance/path) * (zones.length - 1);
+      const progress = clamp(distance/path);
       const blend = clamp((distance - path) / Math.max(1,bounds.height-museumView.offsetHeight-path));
       museumView.style.setProperty('--exit',reduced ? 0 : blend);
-      const next = Math.round(position);
-      if (next !== active) {
-        active = next;
-        labels.forEach((label, i) => { label.hidden = i !== active; });
-        stops.forEach((button, i) => button.setAttribute('aria-pressed', i === active));
-      }
-      if (hall && bounds.top < innerHeight && bounds.bottom > 0) {
+      if (rail && bounds.top < innerHeight && bounds.bottom > 0) {
+        const position = rail.railProgress(progress,zones.length);
         const previous = cameraPosition ?? position;
-        cameraPosition = reduced || Math.abs(previous - position) < .003 ? (reduced ? active : position)
-          : previous + (position - previous) * .19;
-        hall.draw(cameraPosition);
-        const point = hall.plaque(active);
-        museumView.style.setProperty('--plaque-x',clamp(point.x,16,84)+'%');
-        museumView.style.setProperty('--plaque-y',clamp(point.y,51,72)+'%');
-        if (!reduced && cameraPosition !== position) schedule();
+        cameraPosition = reduced ? rail.nearestStop(position,zones.length)
+          : Math.abs(previous-position)<.003 ? position : previous+(position-previous)*.19;
+        const view = hall?.draw(cameraPosition);
+        const index = view?.index ?? rail.nearestStop(position,zones.length);
+        if (index !== active) {
+          active = index;
+          labels.forEach((label, i) => { label.hidden = i !== active; });
+          stops.forEach((button, i) => button.setAttribute('aria-pressed', i === active));
+        }
+        if (view) {
+          const point = hall.plaque(active);
+          museumView.style.setProperty('--plaque-x',clamp(point.x+(active % 2===0 ? 6 : -6),16,84)+'%');
+          museumView.style.setProperty('--plaque-y',clamp(point.y,51,72)+'%');
+          museumView.style.setProperty('--plaque-visible',view.attention);
+          museumView.classList.toggle('is-facing-exhibit',view.attention>.15);
+          if (!reduced && cameraPosition !== position) schedule();
+        }
       }
     }
 
@@ -143,16 +156,18 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       if (!frame) frame = requestAnimationFrame(paint);
     }
 
-    function jump(index, smooth = true) {
+    async function jump(index, smooth = true) {
+      const timing = index == null ? null : await railReady;
+      if (controls.signal.aborted) return;
       const bounds = museumPassage.getBoundingClientRect();
       window.scrollTo({
-        top:window.scrollY + bounds.top + travel(bounds)*index/(zones.length-1),
+        top:window.scrollY + bounds.top + travel(bounds)*(timing ? timing.stopProgress(index,zones.length) : 0),
         behavior:!reduced && smooth ? 'smooth' : 'instant'
       });
     }
 
     page.querySelector('[data-enter]').addEventListener('click', () => {
-      jump(0);
+      jump(null);
       stops[0].focus({ preventScroll:true });
     }, options);
     stops.forEach((button, i) => button.addEventListener('click', () => jump(i), options));
@@ -173,7 +188,7 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     if (requestedFilter) {
       catalogue();
       storefront.scrollIntoView();
-    } else if (direct) jump(0, false);
+    } else if (direct) jump(null, false);
     schedule();
 
     return () => {
