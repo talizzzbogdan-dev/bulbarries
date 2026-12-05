@@ -168,7 +168,22 @@ body:not(.is-immersive) .site-header,
 }
 
 @media (max-width: 767px) and (orientation: portrait) {
-  .film-view { background-image: url("gravity-mobile-opening.jpg"); }
+  .film-view {
+    --mobile-control-inset: max(20px,calc(env(safe-area-inset-bottom) + 10px));
+    background-image: url("gravity-mobile-opening.jpg");
+  }
+  .film-motion, .film-view { object-position: center 55%; background-position: center 55%; }
+  .film-wordmark { bottom: calc(var(--mobile-control-inset) + 64px); }
+  .film-enter {
+    right: auto;
+    bottom: var(--mobile-control-inset);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    opacity: var(--mobile-enter,0);
+    visibility: hidden;
+  }
+  .film-view.is-mobile-enter-visible .film-enter { visibility: visible; }
 }
 @media (max-width: 767px) {
   .site-header .header-inner {

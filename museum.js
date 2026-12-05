@@ -188,9 +188,13 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
 
       if (filmBounds.bottom > -innerHeight*.65 && filmBounds.top < innerHeight) startVideo();
       else if (filmBounds.bottom < -innerHeight*1.7) releaseVideo();
-      const title = clamp((p - .66) / .16);
+      const title = portraitScreen ? clamp((p - .79) / .075) : clamp((p - .66) / .16);
+      if (portraitScreen) {
+        filmView.classList.toggle('is-mobile-enter-visible', reduced || p > .875);
+        filmView.style.setProperty('--mobile-enter',reduced ? 1 : clamp((p-.875)/.035));
+      }
       filmView.style.setProperty('--title', reduced ? 1 : title);
-      filmView.style.setProperty('--wash', reduced ? .16 : clamp((p - .86) / .14));
+      filmView.style.setProperty('--wash', reduced ? .16 : portraitScreen ? clamp((p-.94)/.06) : clamp((p-.86)/.14));
       if (p < .997 && filmBounds.bottom > 0 && !reduced) {
         seekingAllowed = true;
         if (Number.isFinite(video.duration)) {
@@ -271,7 +275,7 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       else schedule();
     }, options);
     video.addEventListener('error',()=>{
-      if (sourceSet && video.getAttribute('src')!==fallback) video.src = fallback;
+      if (sourceSet && !portraitScreen && video.getAttribute('src')!==fallback) video.src = fallback;
     },options);
     window.addEventListener('scroll', schedule, { ...options, passive:true });
     portraitMode.addEventListener('change', (event) => {
