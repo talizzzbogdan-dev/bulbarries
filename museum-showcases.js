@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.m
 import { bayLayout } from './museum-camera.js';
 
 // Each cabinet presents two original catalogue photographs behind a shallow display reveal.
-export function createShowcases(zones, add, schedule, compact) {
+export function createShowcases(zones, add, schedule, compact, maxAnisotropy) {
   const cases = [];
   const photographs = [];
   const materials = [];
@@ -60,14 +60,15 @@ export function createShowcases(zones, add, schedule, compact) {
       image.addEventListener('load', () => {
         if (disposed) return;
         const output = document.createElement('canvas');
-        output.width = compact ? 256 : 352;
-        output.height = compact ? 320 : 440;
+        output.width = compact ? 320 : 352;
+        output.height = compact ? 400 : 440;
         const context = output.getContext('2d',{alpha:false});
         const scale = Math.max(output.width/image.width,output.height/image.height);
         const [x,y] = product.position.split(' ').map((part)=>parseFloat(part)/100);
         context.drawImage(image,(output.width-image.width*scale)*x,(output.height-image.height*scale)*y,image.width*scale,image.height*scale);
         const texture = new THREE.CanvasTexture(output);
         texture.colorSpace = THREE.SRGBColorSpace;
+        if (compact) texture.anisotropy = Math.min(4,maxAnisotropy);
         material.color.setHex(0xffffff);
         material.map = texture;
         material.needsUpdate = true;

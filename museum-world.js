@@ -1,10 +1,11 @@
+import { mobileQuality } from './museum-quality.js';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js';
 
 import { createExhibits } from './museum-exhibits.js';
 import { createShowcases } from './museum-showcases.js';
 import { bayLayout, sampleCamera } from './museum-camera.js';
 
-function stoneMaps(renderer, kind, size) {
+function stoneMaps(renderer, kind, size, compact) {
   const albedo = new Uint8Array(size * size * 4);
   const relief = new Uint8Array(albedo.length);
   const byte = (value) => Math.round(THREE.MathUtils.clamp(value,0,255));
@@ -53,19 +54,19 @@ function stoneMaps(renderer, kind, size) {
       relief[i+3]=255;
     }
   }
-  function texture(pixels,colorSpace) {
+  function texture(pixels,colorSpace,anisotropy) {
     const result=new THREE.DataTexture(pixels,size,size);
     result.colorSpace=colorSpace;
     result.wrapS=result.wrapT=THREE.RepeatWrapping;
     result.magFilter=THREE.LinearFilter;
     result.minFilter=THREE.LinearMipmapLinearFilter;
     result.generateMipmaps=true;
-    result.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    result.anisotropy=Math.min(anisotropy,renderer.capabilities.getMaxAnisotropy());
     result.needsUpdate=true;
     return result;
   }
-  const map=texture(albedo,THREE.SRGBColorSpace);
-  const bumpMap=texture(relief,THREE.NoColorSpace);
+  const map=texture(albedo,THREE.SRGBColorSpace,compact ? 8 : 4);
+  const bumpMap=texture(relief,THREE.NoColorSpace,4);
   return {map,bumpMap,roughnessMap:bumpMap};
 }
 
@@ -98,8 +99,7 @@ function reflectedLight(renderer, size) {
 export async function createMuseum(canvas, zones, schedule) {
   const yieldFrame = () => new Promise(resolve=>setTimeout(resolve,0));
   const compact = canvas.clientWidth < 768;
-  const constrained = compact && ((navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias:!constrained, powerPreference:'low-power' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'low-power' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -120,7 +120,7 @@ export async function createMuseum(canvas, zones, schedule) {
   const textures = new Map();
   const materials = [];
   function stone(kind, properties) {
-    if(!textures.has(kind)) textures.set(kind,stoneMaps(renderer,kind,compact ? 256 : 384));
+    if(!textures.has(kind)) textures.set(kind,stoneMaps(renderer,kind,compact ? (kind === 'travertine' ? 320 : 256) : 384,compact));
     const material=new THREE.MeshStandardMaterial({...textures.get(kind), ...properties});
     materials.push(material);
     return material;
@@ -132,7 +132,7 @@ export async function createMuseum(canvas, zones, schedule) {
   }
   const wall = stone('limestone', { roughness:1, bumpScale:.045, side:THREE.DoubleSide });
   const trim = stone('limestone', { color:0xf4eee2, roughness:.92, bumpScale:.027 });
-  const floor = stone('travertine', { color:0xcac5bb, roughness:.86, bumpScale:.022 });
+  const floor = stone('travertine', { color:0xcac5bb, roughness:.86, bumpScale:compact ? .011 : .022 });
   const slate = stone('concrete', { color:0x9f958a, roughness:1, bumpScale:.045 });
   const ceiling = stone('plaster', { color:0xf0f0ec, roughness:1, bumpScale:.034, side:THREE.DoubleSide });
   if (compact) await yieldFrame();
@@ -157,7 +157,7 @@ export async function createMuseum(canvas, zones, schedule) {
   materials.push(contactMaterial);
   const contactPlane = new THREE.PlaneGeometry(1,1);
   const exhibit = createExhibits({ ceramic, amber:skylight, travertine, plaster, concrete, interior:ceramic },compact);
-  const showcases = createShowcases(zones, (cabinet) => scene.add(cabinet), schedule, compact);
+  const showcases = createShowcases(zones, (cabinet) => scene.add(cabinet), schedule, compact, renderer.capabilities.getMaxAnisotropy());
   const box = new THREE.BoxGeometry(1,1,1);
   const geometries = new Set([box,contactPlane]);
 
@@ -245,7 +245,7 @@ export async function createMuseum(canvas, zones, schedule) {
   vault.position.set(0, 6, -17);
   scene.add(vault);
 
-  block(0, -0.15, -17, 15, 0.3, 46, slate);
+  block(0, compact ? -.17 : -.15, -17, 15, 0.3, 46, slate);
   const tileColumns = 7;
   const tileRows = 29;
   const tiles = new THREE.InstancedMesh(box, floor, tileColumns * tileRows);
@@ -306,7 +306,7 @@ export async function createMuseum(canvas, zones, schedule) {
     beam.position.set(x-side*.95,5.97,z+1.12);
     beam.target.position.set(x,level+.44,z);
     beam.castShadow = true;
-    const shadowSize = compact ? (constrained ? 128 : 256) : 512;
+    const shadowSize = compact ? 256 : 512;
     beam.shadow.mapSize.set(shadowSize,shadowSize);
     beam.shadow.camera.near=.7;
     beam.shadow.camera.far=12;
@@ -325,42 +325,22 @@ export async function createMuseum(canvas, zones, schedule) {
   let width = 0;
   let height = 0;
   let pixelRatio = 0;
-  let tier = constrained ? 1 : 0;
-  let lastFrameTime = 0;
-  let priorPosition;
-  let sampleCount = 0;
-  let slowFrames = 0;
-  let stableWindows = 0;
-  const mobileDpr = [1.12,.96,.8,.68];
-
-  function monitor(position, stamp) {
-    const moving = priorPosition != null && Math.abs(position-priorPosition) > .001;
-    priorPosition = position;
-    const interval = stamp-lastFrameTime;
-    lastFrameTime = stamp;
-    if (!moving || interval < 5 || interval > 230) {
-      sampleCount = slowFrames = 0;
-      return;
-    }
-    if (interval > 23) slowFrames++;
-    if (++sampleCount < 24) return;
-    if (slowFrames >= 6) {
-      tier = Math.min(tier+1,mobileDpr.length-1);
-      stableWindows = 0;
-    } else if (slowFrames <= 1 && ++stableWindows >= 4) {
-      tier = Math.max(tier-1,constrained?1:0);
-      stableWindows = 0;
-    } else if (slowFrames > 1) stableWindows = 0;
-    sampleCount = slowFrames = 0;
-  }
+  const quality = compact ? mobileQuality((settings)=>{
+    // On LITE keep the key shadows on exhibits and the existing contact decals.
+    // Large architectural surfaces skip the shadow lookups first.
+    for (const batch of architecture) batch.receiveShadow=settings.roomShadows;
+    tiles.receiveShadow=settings.roomShadows;
+    schedule();
+  }) : null;
 
   function draw(position, stamp = performance.now()) {
     const nextWidth = canvas.clientWidth;
     const nextHeight = canvas.clientHeight;
     if (!nextWidth || !nextHeight) return;
-    const mobile = nextWidth < 768;
-    if (mobile) monitor(position,stamp);
-    const dpr = Math.min(window.devicePixelRatio || 1,mobile ? mobileDpr[tier] : 1.6);
+    quality?.sample(position,stamp);
+    const settings=quality?.current();
+    if(settings) canvas.dataset.renderQuality=settings.name;
+    const dpr = Math.min(window.devicePixelRatio || 1,settings?.dpr ?? 1.6);
     if (width !== nextWidth || height !== nextHeight || pixelRatio !== dpr) {
       const reshaped = width !== nextWidth || height !== nextHeight;
       width = nextWidth;
@@ -399,6 +379,7 @@ export async function createMuseum(canvas, zones, schedule) {
       return picker.intersectObjects(showcases.photographs)[0]?.object.userData.product;
     },
     dispose() {
+    quality?.dispose();
     tiles.dispose();
     architecture.forEach((batch)=>batch.dispose());
     geometries.forEach((geometry) => geometry.dispose());
