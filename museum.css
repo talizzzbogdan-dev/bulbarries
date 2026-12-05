@@ -37,7 +37,7 @@ body:not(.is-immersive) .site-header,
 .is-immersive .site-footer { margin-top: 0; background: #f0e9df; }
 .exhibition { background: #e4d8c6; }
 .exhibition [hidden] { display: none !important; }
-.film-passage { height: 330svh; }
+.film-passage { height: 430svh; }
 .film-view, .museum-view {
   position: sticky;
   top: 0;
@@ -150,7 +150,7 @@ body:not(.is-immersive) .site-header,
   font-variant-numeric: tabular-nums;
 }
 .museum-index button[aria-pressed="true"] { background: #3b2e23; color: #faf2e6; }
-.museum-unavailable { position: absolute; top: 45%; inset-inline: 8%; text-align: center; }
+.museum-preparing, .museum-unavailable { position: absolute; top: 45%; inset-inline: 8%; text-align: center; }
 @media (max-width: 680px) {
   .museum-labels { top: auto; bottom: 76px; inset-inline: 14px; width: auto; transform: none; }
   .museum-index { left: 14px; right: auto; bottom: 18px; }

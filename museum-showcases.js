@@ -48,17 +48,17 @@ export function createShowcases(zones, add, schedule, compact, maxAnisotropy) {
     const anchor = new THREE.Vector3(0,-.86,.19);
     cabinet.updateMatrixWorld(true);
     cabinet.localToWorld(anchor);
-    cases.push({ anchor, images, loaded:false });
+    cases.push({ anchor, images, ready:null });
   }
 
   function load(index) {
     const current = cases[index];
-    if (current.loaded) return;
-    current.loaded = true;
-    for (const { product, material } of current.images) {
+    if (current.ready) return current.ready;
+    current.ready = Promise.all(current.images.map(async ({product,material})=>{
       const image = new Image();
-      image.addEventListener('load', () => {
-        if (disposed) return;
+      image.src = product.image;
+      try { await image.decode(); } catch { return; }
+      if (disposed) return;
         const output = document.createElement('canvas');
         output.width = compact ? 320 : 352;
         output.height = compact ? 400 : 440;
@@ -73,9 +73,8 @@ export function createShowcases(zones, add, schedule, compact, maxAnisotropy) {
         material.map = texture;
         material.needsUpdate = true;
         schedule();
-      },{once:true});
-      image.src = product.image;
-    }
+    }));
+    return current.ready;
   }
 
   return { cases, photographs, load, dispose() {

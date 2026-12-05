@@ -4,10 +4,12 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
   const portrait = './gravity-mobile.mp4';
 
   function render(catalogue) {
+    const opening = matchMedia('(max-width: 767px) and (orientation: portrait)').matches
+      ? 'gravity-mobile-opening.jpg' : 'gravity-opening.jpg';
     return `<div class="exhibition">
       <section class="film-passage" aria-label="Входная сцена Bulbarries">
         <div class="film-view">
-          <video class="film-motion" poster="gravity-opening.jpg" muted playsinline preload="metadata" aria-hidden="true"></video>
+          <video class="film-motion" poster="${opening}" muted playsinline preload="metadata" aria-hidden="true"></video>
           <div class="film-wash" aria-hidden="true"></div>
           <h1 class="film-wordmark" id="page-title" tabindex="-1">Bulbarries<span>.by</span></h1>
           <button class="film-enter" type="button" data-enter>Войти в музей <span aria-hidden="true">↓</span></button>
@@ -16,6 +18,7 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       <section class="museum-passage" aria-label="Музей Bulbarries">
         <div class="museum-view">
           <canvas class="museum-canvas" aria-hidden="true"></canvas>
+          <p class="museum-preparing" role="status" hidden>Подготавливаем музей…</p>
           <div class="museum-shade"></div>
           <div class="museum-labels">
             ${zones.map((zone, i) => `<article class="museum-label" data-zone="${i}" ${i ? 'hidden' : ''}>
@@ -70,6 +73,16 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     let buildingHall = false;
     let active = -1;
     let videoTime = 0;
+    let easedTime;
+    let animationStamp;
+    let frameTicket;
+    let displayedTime;
+    let handoffTimer;
+    let startupTimer;
+    let firstSettled = false;
+    let lastInput = -Infinity;
+    let phaseCanPrepare = false;
+    const loading = page.querySelector('.museum-preparing');
     let sourceSet = false;
     let seekingAllowed = false;
     let lastSeek = -Infinity;
@@ -77,6 +90,13 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     let cameraNeedsPaint = true;
     let cameraPosition;
     let catalogueMounted = false;
+
+    if (!direct && !requestedFilter) {
+      // The first browser paint has a local poster and functional navigation.
+      startupTimer = setTimeout(() => { firstSettled=true;schedule(); },400);
+    }
+    const constrainedNetwork = navigator.connection?.saveData ||
+      /(^|-)2g|3g/.test(navigator.connection?.effectiveType || '');
 
     if (portraitScreen) video.poster = './gravity-mobile-opening.jpg';
 
@@ -98,6 +118,9 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       cancelSeek();
       if (!sourceSet) return;
       sourceSet = false;
+      if (frameTicket != null) video.cancelVideoFrameCallback?.(frameTicket);
+      frameTicket = undefined;
+      easedTime = displayedTime = animationStamp = undefined;
       video.removeAttribute('src');
       video.load();
     }
@@ -106,13 +129,20 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       if (!seekingAllowed || document.hidden || video.readyState < 1 || video.seeking
           || Math.abs(video.currentTime-videoTime) < .022) return;
       const now = performance.now();
-      const wait = (mobileMode.matches ? 48 : 36) - (now-lastSeek);
+      const wait = 1000/24 - (now-lastSeek);
       if (wait > 0) {
         if (!seekTimer) seekTimer = setTimeout(() => { seekTimer = 0; seek(); },wait);
         return;
       }
       lastSeek = now;
       video.currentTime = videoTime;
+      if (frameTicket == null && video.requestVideoFrameCallback) {
+        frameTicket = video.requestVideoFrameCallback((_,frameInfo)=>{
+          frameTicket = undefined;
+          displayedTime = frameInfo.mediaTime;
+          if (seekingAllowed) schedule();
+        });
+      }
     }
 
     function prepareHall() {
@@ -131,13 +161,23 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     }
 
     function createHall() {
-      if (hall || buildingHall || !hallModules || hallFailed || document.hidden) return;
+      if (hall || buildingHall || !hallModules || hallFailed || document.hidden ||
+          !phaseCanPrepare || video.seeking) return;
       buildingHall = true;
       const [world,exhibits] = hallModules;
+      const backgroundStep = async () => {
+        do {
+          await new Promise(resolve=>setTimeout(resolve,32));
+        } while (!controls.signal.aborted && (document.hidden || video.seeking || !phaseCanPrepare));
+        if (controls.signal.aborted) throw controls.signal.reason;
+      };
       world.createMuseum(canvas,zones,() => {
         cameraNeedsPaint = true;
         schedule();
-      }).then((model)=>{
+      },backgroundStep,controls.signal).then(async (model)=>{
+        const bounds = museumPassage.getBoundingClientRect();
+        const index = rail?.nearestStop(rail.railProgress(clamp(-bounds.top/travel(bounds)),zones.length),zones.length) ?? 0;
+        await model.warm(index);
         if (controls.signal.aborted) {
           model.dispose();
           return;
@@ -148,7 +188,7 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
           label.querySelector('.museum-exhibit-name').textContent = 'Экспонат «'+exhibits.exhibitTitles[i]+'»';
         });
         schedule();
-      }).catch(showMuseumFallback).finally(()=>{buildingHall=false;});
+      }).catch(()=>{if (!controls.signal.aborted) showMuseumFallback();}).finally(()=>{buildingHall=false;schedule();});
     }
 
     function releaseHall(replaceCanvas) {
@@ -186,7 +226,7 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       const storeBounds = storefront.getBoundingClientRect();
       const p = clamp(-filmBounds.top / Math.max(1, filmBounds.height-filmHeight));
 
-      if (filmBounds.bottom > -innerHeight*.65 && filmBounds.top < innerHeight) startVideo();
+      if (filmBounds.bottom > -innerHeight*.65 && filmBounds.top < innerHeight && p<.997 && (firstSettled || p>0)) startVideo();
       else if (filmBounds.bottom < -innerHeight*1.7) releaseVideo();
       const title = portraitScreen ? clamp((p - .79) / .075) : clamp((p - .66) / .16);
       if (portraitScreen) {
@@ -200,17 +240,36 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
         if (Number.isFinite(video.duration)) {
           const duration = Math.max(0,video.duration-.125);
           const time = Math.min(duration,duration*(p*.915+.085*(1-Math.exp(-p*12))));
-          videoTime = Math.floor(time*24+.5)/24;
+          const interval = Math.min(42,Math.max(1,stamp-(animationStamp ?? stamp-16)));
+          animationStamp = stamp;
+          easedTime ??= displayedTime ?? video.currentTime;
+          const delta = time-easedTime;
+          const step = interval/1000*5.2;
+          easedTime = Math.abs(delta)<.035 ? time :
+            easedTime + clamp(delta*(1-Math.exp(-interval/115)),-step,step);
+          videoTime = Math.round(easedTime*24)/24;
           seek();
+          if (easedTime!==time) schedule();
         }
-      } else cancelSeek();
+      } else {
+        cancelSeek();
+        animationStamp = undefined;
+      }
 
       if (storeBounds.top < innerHeight*(mobileMode.matches ? 1.45 : 2.45)) catalogue();
       document.body.classList.toggle('is-in-collection', storeBounds.top < innerHeight*.42);
-      if (bounds.top < innerHeight*1.75 && bounds.bottom > 0) prepareHall();
-      // Start GPU work only after the video has reached its washed-out handoff.
-      if (bounds.top < innerHeight && bounds.bottom > 0 && !seekingAllowed && !video.seeking) createHall();
-      if (bounds.bottom < -innerHeight*1.5 || bounds.top > innerHeight*2.7) releaseHall(true);
+      const approaching = bounds.top < innerHeight*1.75 && bounds.bottom>0;
+      const visible = bounds.top < innerHeight && bounds.bottom>0;
+      if ((firstSettled && !constrainedNetwork && p===0) || approaching) prepareHall();
+      phaseCanPrepare = bounds.bottom>0 && ((visible && p>=.997) ||
+        (approaching && p>.90 && stamp-lastInput>275 && !video.seeking &&
+         (!seekingAllowed || Math.abs(videoTime-video.currentTime)<.045)));
+      if (phaseCanPrepare) createHall();
+      if (approaching && !hall && !hallFailed && !handoffTimer) {
+        handoffTimer=setTimeout(()=>{handoffTimer=0;schedule();},200);
+      }
+      if (bounds.bottom < -innerHeight*2.5) releaseHall(true);
+      loading.hidden = !visible || !!hall || hallFailed || bounds.top>innerHeight*.7;
       const path = travel(bounds);
       const distance = -bounds.top;
       const progress = clamp(distance/path);
@@ -277,7 +336,10 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     video.addEventListener('error',()=>{
       if (sourceSet && !portraitScreen && video.getAttribute('src')!==fallback) video.src = fallback;
     },options);
-    window.addEventListener('scroll', schedule, { ...options, passive:true });
+    window.addEventListener('scroll', () => {
+      lastInput=performance.now();
+      schedule();
+    }, { ...options, passive:true });
     portraitMode.addEventListener('change', (event) => {
       portraitScreen = event.matches;
       video.poster = portraitScreen ? './gravity-mobile-opening.jpg' : './gravity-opening.jpg';
@@ -309,6 +371,8 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
     return () => {
       controls.abort();
       cancelAnimationFrame(frame);
+      clearTimeout(startupTimer);
+      clearTimeout(handoffTimer);
       releaseHall(false);
       releaseVideo();
     };

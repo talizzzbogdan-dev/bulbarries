@@ -4,8 +4,8 @@ const profiles = [
   {name:'LITE',dpr:1.34,roomShadows:false}
 ];
 
-export function mobileQuality(onChange) {
-  let profile = 1;
+export function renderQuality(onChange,{desktop=false}={}) {
+  let profile = desktop ? 0 : 1;
   let emergency = 0;
   let previousStamp, previousPosition;
   let samples = 0, slower = 0, fast = 0;
@@ -16,6 +16,7 @@ export function mobileQuality(onChange) {
 
   function current() {
     const settings = profiles[profile];
+    if (desktop) return { ...settings, roomShadows:profile===0, dpr:[1.6,1.36,1.16][emergency] };
     return { ...settings, dpr:emergency ? [1.34,1.18,1.02][emergency] : settings.dpr };
   }
 
