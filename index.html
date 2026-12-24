@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-start="landing">
+<html lang="ru" data-start="landing" data-requests-mode="demo">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1045,7 +1045,7 @@ function newsBand() {
       <div class="field"><label for="news-email">Электронная почта</label>
       <div class="news-row"><input class="input" id="news-email" name="email" type="email" placeholder="name@mail.by" autocomplete="email" required><button class="btn btn-light" type="submit">Подписаться</button></div>
       <span class="field-error">Проверьте адрес — например, name@mail.by</span></div>
-      <p class="news-fine">Нажимая «Подписаться», вы соглашаетесь получать письма мастерской.</p>
+      <p class="news-fine">Подписка пока не подключена.</p>
     </form></div></div></section>`;
 }
 function crumbs(list) {
@@ -1060,7 +1060,7 @@ function askPanel(p) {
       <div class="field"><label for="ask-contact">Телефон или Telegram</label><input class="input" id="ask-contact" name="contact" autocomplete="tel" placeholder="+375 … или @ник" required><span class="field-error">Как с вами связаться?</span></div>
       <div class="field full"><label for="ask-msg">Пожелания <span class="hint">необязательно</span></label><textarea class="textarea" id="ask-msg" name="msg" placeholder="Например: нужен размер побольше, оттенок светлее"></textarea></div>
     </div>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Отправить заявку</button><button class="btn btn-secondary" type="button" data-toggle-ask>Отмена</button></div>
+    ${requestNotice()}<div class="btn-row"><button class="btn btn-primary" type="submit">Отправить заявку</button><button class="btn btn-secondary" type="button" data-toggle-ask>Отмена</button></div>
   </form>`;
 }
 
@@ -1230,8 +1230,8 @@ function renderCheckout() {
       <div class="form-grid"><div class="field"><label for="co-city">Город</label><input class="input" id="co-city" name="city" autocomplete="address-level2" required><span class="field-error">Укажите город</span></div>
       <div class="field"><label for="co-addr">Адрес <span class="hint">необязательно</span></label><input class="input" id="co-addr" name="addr" autocomplete="street-address"></div></div></section>
     <section class="form-section"><h2>Пожелания</h2><div class="field"><label for="co-msg" class="sr-only">Пожелания к заказу</label><textarea class="textarea" id="co-msg" name="msg" placeholder="Размер, оттенок, срок, подарочная упаковка"></textarea></div></section>
-    <section class="form-section"><h2>Оплата</h2><div class="pdp-note">${ic('card')}<span>После подтверждения стоимости мы пришлём ссылку на онлайн-оплату. Платёжный шлюз подключается на этапе разработки. <!-- DEV: здесь форма платёжного провайдера --></span></div></section>
-    <button class="btn btn-primary btn-lg" type="submit">Отправить заявку на заказ</button></form>
+    <section class="form-section"><h2>Оплата</h2><div class="pdp-note">${ic('card')}<span>Стоимость и срок согласуются с мастерской. Онлайн-оплата пока не подключена.</span></div></section>
+    ${requestNotice()}<button class="btn btn-primary btn-lg" type="submit">Отправить заявку на заказ</button></form>
     <aside class="card summary" id="co-summary"></aside></div>`;
   renderCheckoutSummary();
 }
@@ -1266,7 +1266,7 @@ function contactForm() {
     <div class="field"><label for="ct-contact">Телефон или Telegram</label><input class="input" id="ct-contact" name="contact" placeholder="+375 … или @ник" required><span class="field-error">Как с вами связаться?</span></div>
     <div class="field full"><label for="ct-topic">Тема</label><select class="select" id="ct-topic" name="topic"><option>Вопрос по изделию</option><option>Заказ под размер</option><option>Доставка и оплата</option><option>Сотрудничество</option><option>Другое</option></select></div>
     <div class="field full"><label for="ct-msg">Сообщение</label><textarea class="textarea" id="ct-msg" name="msg" required placeholder="Что вам нужно, какие размеры, к какому сроку"></textarea><span class="field-error">Напишите пару слов</span></div></div>
-    <div><button class="btn btn-primary btn-lg" type="submit">Отправить</button></div></form>`;
+    ${requestNotice()}<div><button class="btn btn-primary btn-lg" type="submit">Отправить</button></div></form>`;
 }
 PAGES.contact = () => `<div class="container page-head">${crumbs([{ t:'Главная', href:'#/' }, { t:'Контакты' }])}<h1 class="h1" id="page-title" tabindex="-1">Контакты</h1><p class="lead">Пишите в любой удобный мессенджер или оставьте сообщение — ответим в течение рабочего дня.</p></div>
   <div class="container"><div class="contact-layout">${contactForm()}
@@ -1375,22 +1375,98 @@ function validate(form) {
   });
   return ok;
 }
-document.addEventListener('submit', (e) => {
+const REQUESTS_MODE = document.documentElement.dataset.requestsMode || 'demo';
+function requestNotice() {
+  return REQUESTS_MODE === 'telegram' ? '' : '<p class="muted" role="note">Тестовый режим: заявка не будет отправлена. Для реального заказа свяжитесь с мастерской по телефону или Telegram.</p>';
+}
+function showRequestStatus(form, message) {
+  let status = $('[data-request-status]', form);
+  if (!status) {
+    status = document.createElement('p');
+    status.setAttribute('data-request-status','');
+    status.setAttribute('role','status');
+    status.className='pdp-note';
+    form.appendChild(status);
+  }
+  status.textContent = message;
+}
+function buildRequest(form, kind) {
+  const values = Object.fromEntries(new FormData(form));
+  const packet = { kind, name: String(values.name || '').trim(), contact:String(values.contact || '').trim(), msg:String(values.msg || '').trim() };
+  if (!packet.name || !packet.contact || packet.name.length>100 || packet.contact.length>120 || packet.msg.length>1000) throw new Error('Проверьте имя, контакт и длину сообщения.');
+  if (kind === 'ask') {
+    if (!byId[form.dataset.product]) throw new Error('Изделие не найдено.');
+    packet.product = form.dataset.product;
+  }
+  if (kind === 'contact') {
+    packet.topic=String(values.topic || '').trim();
+    if (!packet.msg || !packet.topic) throw new Error('Введите тему и сообщение.');
+  }
+  if (kind==='checkout') {
+    if (!cart.length) throw new Error('Корзина пуста.');
+    packet.items=cart.map(item=>({ id:item.id, qty:item.qty }));
+    for (const item of packet.items) {
+      if (!byId[item.id] || !Number.isInteger(item.qty) || item.qty<1 || item.qty>20) throw new Error('Проверьте количество изделий.');
+      if (byId[item.id].flag==='Единственный экземпляр' && item.qty>1) throw new Error('Уникальное изделие можно заказать только в одном экземпляре.');
+    }
+    packet.email=String(values.email || '').trim();
+    packet.ship=String(values.ship || '');
+    packet.city=String(values.city || '').trim();
+    packet.addr=String(values.addr || '').trim();
+    if (!['by','tk','pickup'].includes(packet.ship)||!packet.city||packet.city.length>100||packet.addr.length>250||packet.email.length>254) throw new Error('Проверьте данные доставки.');
+  }
+  return packet;
+}
+document.addEventListener('submit', async (e) => {
   const form = e.target.closest('[data-form]'); if (!form) return;
   e.preventDefault();
   const kind = form.dataset.form;
   if (kind === 'hero-search') { const q = $('input', form).value.trim(); navigate('#/catalog' + (q ? '?q=' + encodeURIComponent(q) : '')); return; }
   if (!validate(form)) return;
-  /* DEV: здесь отправка на сервер / в Telegram-бот / CRM */
-  if (kind === 'news') { form.innerHTML = `<div class="news-done">${ic('check')}<div><b>Готово, вы подписаны.</b><p style="margin-top:6px;margin-bottom:0">Следующее письмо — о новых предметах.</p></div></div>`; return; }
-  if (kind === 'ask') { const slot = form.parentElement; slot.innerHTML = `<div class="pdp-note">${ic('check')}<span><b>Заявка отправлена.</b> Мастерская свяжется с вами и назовёт стоимость и срок.</span></div>`; toast('Заявка отправлена'); return; }
-  if (kind === 'contact') { form.reset(); toast('Сообщение отправлено. Ответим в течение рабочего дня.'); return; }
-  if (kind === 'checkout') {
-    const no = 'BB-' + String(Math.floor(1000 + Math.random() * 9000));
-    const n = cartCount(); cart = []; persist(); updateBadges();
-    $('#checkout-view').innerHTML = `<div class="done"><span class="done-mark">${ic('check')}</span><h2 class="h1" style="font-size:clamp(2.5rem,4vw,3.5rem)">Заявка принята</h2><p class="lead">Номер заявки <b>${no}</b>. Предметов: ${n}. Мастерская подтвердит стоимость и срок, после чего вы получите ссылку на оплату.</p><div class="btn-row"><a class="btn btn-primary" href="#/catalog">Продолжить выбор</a><a class="btn btn-secondary" href="#/">На главную</a></div></div>`;
-    window.scrollTo({ top:0, behavior:'auto' });
+  if (kind==='news') { showRequestStatus(form,'Подписка пока не подключена. Email не отправлен.'); return; }
+  if (!['ask','contact','checkout'].includes(kind) || form.dataset.sending==='true') return;
+  let packet;
+  try { packet=buildRequest(form,kind); }
+  catch(err) { showRequestStatus(form,err.message); return; }
+  if (REQUESTS_MODE==='demo') {
+    showRequestStatus(form,'Тестовая заявка сформирована. Никуда не отправлена. Введённые данные сохранены в форме.');
+    return;
   }
+  if (!['test','telegram'].includes(REQUESTS_MODE)) { showRequestStatus(form,'Отправка пока не настроена.'); return; }
+  const button = $('button[type="submit"]',form);
+  form.dataset.sending='true';
+  if(button)button.disabled=true;
+  showRequestStatus(form,'Проверяем заявку…');
+  try {
+    const response=await fetch('/api/requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet),signal:AbortSignal.timeout(20000)});
+    const result=await response.json();
+    if (!response.ok || result.ok!==true) { showRequestStatus(form,result.message || 'Не удалось подтвердить отправку.'); return; }
+    if (REQUESTS_MODE==='test' && result.mode==='test' && result.delivered===false) {
+      showRequestStatus(form,'Сервер проверил тестовую заявку. Сообщение в Telegram не отправлено. Данные не очищены.'); return;
+    }
+    if (REQUESTS_MODE!=='telegram' || result.mode!=='telegram' || result.delivered!==true || typeof result.id!=='string') {
+      showRequestStatus(form,'Подтверждение доставки не получено. Данные не очищены.'); return;
+    }
+    if (kind==='checkout') {
+      const sent = new Map(packet.items.map(item=>[item.id,item.qty]));
+      cart=cart.map(item=>({id:item.id,qty:Math.max(0,item.qty-(sent.get(item.id)||0))})).filter(item=>item.qty>0);
+      persist(); updateBadges(); renderCartViews();
+    }
+    form.reset();
+    showRequestStatus(form,'Заявка отправлена в мастерскую. Номер: '+result.id);
+    // Keep confirmed information in the form and lock its submit until values change.
+    form.dataset.delivered='true';
+    toast('Заявка отправлена');
+  } catch {
+    showRequestStatus(form,'Не удалось подтвердить отправку. Введённые данные не очищены. Свяжитесь с мастерской напрямую.');
+  } finally {
+    form.dataset.sending='false';
+    if(button)button.disabled=form.dataset.delivered==='true';
+  }
+});
+document.addEventListener('input', (e) => {
+  const form=e.target.closest('[data-form][data-delivered="true"]');
+  if(form){delete form.dataset.delivered;const button=$('button[type="submit"]',form);if(button)button.disabled=false;}
 });
 
 /* ---------- 12. События ---------- */
