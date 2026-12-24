@@ -656,7 +656,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
   <div class="footer-grid">
     <div class="footer-brand"><a class="brand" href="#/"><span class="brand-mark"></span><span class="brand-name">Bulbarries</span></a>
       <p>Светильники, мебель и декор для дома и сада. Ручная работа, малые партии.</p>
-      <div class="footer-store"><div><svg class="i" data-ic="pin"></svg><span>Мастерская в Беларуси</span></div><div><svg class="i" data-ic="mail"></svg><span>hello@bulbarries.by</span></div><div><svg class="i" data-ic="send"></svg><span>Telegram · Instagram</span></div></div></div>
+      <div class="footer-store"><div><svg class="i" data-ic="pin"></svg><span>Мастерская в Беларуси</span></div><div><svg class="i" data-ic="mail"></svg><span>hello@bulbarries.by</span></div><div><svg class="i" data-ic="phone"></svg><a href="tel:+375293739629">+375 29 373-96-29</a></div><div><svg class="i" data-ic="send"></svg><a href="https://t.me/masha_alis" target="_blank" rel="noopener noreferrer">Telegram: @masha_alis</a></div></div></div>
     <div class="footer-col"><h2>Каталог</h2><ul data-footer-groups></ul></div>
     <div class="footer-col"><h2>Бренд</h2><ul><li><a href="#/about">О бренде</a></li><li><a href="#/collections">Разделы</a></li><li><a href="#/saved">Избранное</a></li></ul></div>
     <div class="footer-col"><h2>Помощь</h2><ul><li><a href="#/delivery">Доставка и оплата</a></li><li><a href="#/contact">Контакты</a></li><li><a href="#/cart">Корзина</a></li></ul></div>
@@ -733,6 +733,7 @@ const ICONS = {
   tag:'<path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/>',
   check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 2.1l-1.3 1.3a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.6l2.8.5a2 2 0 0 1 2.1 2.4Z"/>',
   pin:'<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
   send:'<path d="M21 4 3 11l6 2 2 6 3-4 5 3 2-14Z"/>',
   insta:'<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17" cy="7" r=".6"/>',
@@ -1269,7 +1270,8 @@ function contactForm() {
 }
 PAGES.contact = () => `<div class="container page-head">${crumbs([{ t:'Главная', href:'#/' }, { t:'Контакты' }])}<h1 class="h1" id="page-title" tabindex="-1">Контакты</h1><p class="lead">Пишите в любой удобный мессенджер или оставьте сообщение — ответим в течение рабочего дня.</p></div>
   <div class="container"><div class="contact-layout">${contactForm()}
-  <div class="channel-list reveal"><a class="channel" href="#/contact" data-demo>${`<span class="promise-icon">${ic('send')}</span>`}<span><b>Telegram</b><span>Быстрее всего отвечаем здесь</span></span></a>
+  <div class="channel-list reveal"><a class="channel" href="https://t.me/masha_alis" target="_blank" rel="noopener noreferrer"><span class="promise-icon">${ic('send')}</span><span><b>Telegram</b><span>@masha_alis</span></span></a>
+  <a class="channel" href="tel:+375293739629"><span class="promise-icon">${ic('phone')}</span><span><b>+375 29 373-96-29</b><span>Позвонить в мастерскую</span></span></a>
   <a class="channel" href="#/contact" data-demo><span class="promise-icon">${ic('insta')}</span><span><b>Instagram</b><span>Свежие предметы и процесс</span></span></a>
   <a class="channel" href="#/contact" data-demo><span class="promise-icon">${ic('mail')}</span><span><b>hello@bulbarries.by</b><span>Для заказов и сотрудничества</span></span></a>
   <a class="channel" href="#/delivery"><span class="promise-icon">${ic('truck')}</span><span><b>Доставка и оплата</b><span>Условия по Беларуси и СНГ</span></span></a></div></div></div>`;
