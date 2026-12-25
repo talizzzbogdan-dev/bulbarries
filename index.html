@@ -567,7 +567,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
 .line-actions { display:flex; align-items:center; gap:14px; margin-top:8px; }
 .qty { display:inline-flex; align-items:center; border:1px solid var(--line-2); border-radius:var(--r-pill); }
 .qty button { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; }
-.qty button:hover { background:rgba(23,19,15,.06); }
+.qty button:not(:disabled):hover { background:rgba(23,19,15,.06); }
+.qty button:disabled { opacity:.35; cursor:not-allowed; }
 .qty output { min-width:26px; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
 .link-quiet { font-size:.875rem; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
 .link-quiet:hover { color:var(--ink); }
@@ -903,8 +904,22 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('bb-' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('bb-' + k, JSON.stringify(v)); } catch (e) { /* песочница: хранилище недоступно, держим состояние в памяти */ } }
 };
-let cart = store.get('cart', []).filter((l) => byId[l.id]);
-let saved = new Set(store.get('saved', []).filter((id) => byId[id]));
+const hasProduct = id => typeof id === 'string' && Object.hasOwn(byId, id);
+const quantityLimit = id => hasProduct(id) ? (byId[id].flag === 'Единственный экземпляр' ? 1 : 20) : 0;
+function normalizeCart(value) {
+  const clean = new Map();
+  if (!Array.isArray(value)) return [];
+  for (const line of value) {
+    if (!line || !hasProduct(line.id) || !Number.isSafeInteger(line.qty) || line.qty <= 0) continue;
+    clean.set(line.id, Math.min(quantityLimit(line.id), (clean.get(line.id) || 0) + line.qty));
+  }
+  return [...clean].map(([id,qty]) => ({id,qty}));
+}
+const storedSaved = store.get('saved', []);
+let cart = normalizeCart(store.get('cart', []));
+let saved = new Set(Array.isArray(storedSaved) ? storedSaved.filter(hasProduct) : []);
+let checkoutPending = false;
+store.set('cart', cart);
 const persist = () => { store.set('cart', cart); store.set('saved', [...saved]); };
 const cartCount = () => cart.reduce((s, l) => s + l.qty, 0);
 
@@ -943,15 +958,27 @@ function closeSheet(restore = true) {
 
 /* ---------- 5. Корзина и избранное ---------- */
 function addToCart(id, qty = 1, open = false) {
-  const l = cart.find((x) => x.id === id);
-  if (l) l.qty = Math.min(20, l.qty + qty); else cart.push({ id, qty });
-  persist(); updateBadges();
-  if (open) openSheet('cart-drawer'); else { toast(`«${byId[id].name}» в корзине`); if (activeSheet && activeSheet.id === 'cart-drawer') renderDrawer(); }
+  const limit = quantityLimit(id);
+  if (!limit || !Number.isSafeInteger(qty) || qty < 1) return;
+  if (checkoutPending) { toast('Дождитесь завершения отправки заявки'); return; }
+  const line = cart.find(x => x.id === id);
+  const oldQty = line ? line.qty : 0;
+  const nextQty = Math.min(limit, oldQty + qty);
+  if (nextQty === oldQty) {
+    toast(limit === 1 ? 'Этот единственный экземпляр уже в корзине' : 'Достигнуто максимальное количество');
+    if (open) openSheet('cart-drawer');
+    return;
+  }
+  if (line) line.qty = nextQty; else cart.push({id,qty:nextQty});
+  persist(); updateBadges(); renderCartViews();
+  if (open) openSheet('cart-drawer'); else toast(`«${byId[id].name}» в корзине`);
 }
 function setQty(id, q) {
-  const l = cart.find((x) => x.id === id); if (!l) return;
-  l.qty = Math.max(0, Math.min(20, q));
-  if (!l.qty) cart = cart.filter((x) => x.id !== id);
+  const line = cart.find(x => x.id === id);
+  if (!line || !Number.isSafeInteger(q)) return;
+  if (checkoutPending) { toast('Дождитесь завершения отправки заявки'); return; }
+  line.qty = Math.max(0, Math.min(quantityLimit(id), q));
+  if (!line.qty) cart = cart.filter(x => x.id !== id);
   persist(); updateBadges(); renderCartViews();
 }
 function toggleSave(id) {
@@ -972,12 +999,12 @@ function lineHTML(l, compact) {
     <a class="line-img" href="#/catalog/${p.id}" aria-label="${esc(p.name)}"><img src="${src(p.img)}" alt="" style="object-position:${p.pos}"></a>
     <div class="line-body">
       <a class="line-name" href="#/catalog/${p.id}">${esc(p.name)}</a>
-      <span class="line-meta">${esc(p.sub)} · ${esc(p.dims)}</span>
+      <span class="line-meta">${esc(p.sub)} · ${esc(p.dims)}${quantityLimit(p.id) === 1 ? ' · Единственный экземпляр' : ''}</span>
       <div class="line-actions">
         <div class="qty" role="group" aria-label="Количество">
           <button type="button" data-qty="${p.id}" data-d="-1" aria-label="Меньше">${ic('minus', 'i-sm')}</button>
           <output>${l.qty}</output>
-          <button type="button" data-qty="${p.id}" data-d="1" aria-label="Больше">${ic('plus', 'i-sm')}</button>
+          <button type="button" data-qty="${p.id}" data-d="1" aria-label="${quantityLimit(p.id) === 1 ? 'Единственный экземпляр' : 'Больше'}"${l.qty >= quantityLimit(p.id) ? ' disabled' : ''}>${ic('plus', 'i-sm')}</button>
         </div>
         <button type="button" class="link-quiet" data-remove="${p.id}">Убрать</button>
       </div>
@@ -1222,7 +1249,7 @@ function renderCheckout() {
     <section class="form-section"><h2>Контакты</h2><div class="form-grid">
       <div class="field"><label for="co-name">Имя</label><input class="input" id="co-name" name="name" autocomplete="name" required><span class="field-error">Укажите имя</span></div>
       <div class="field"><label for="co-contact">Телефон или Telegram</label><input class="input" id="co-contact" name="contact" autocomplete="tel" placeholder="+375 … или @ник" required><span class="field-error">Как с вами связаться?</span></div>
-      <div class="field full"><label for="co-mail">Электронная почта <span class="hint">необязательно</span></label><input class="input" id="co-mail" name="email" type="email" autocomplete="email"></div></div></section>
+      <div class="field full"><label for="co-mail">Электронная почта <span class="hint">необязательно</span></label><input class="input" id="co-mail" name="email" type="email" autocomplete="email"><span class="field-error">Проверьте адрес электронной почты</span></div></div></section>
     <section class="form-section"><h2>Доставка</h2><div class="opt-stack">
       <label class="radio-card"><input type="radio" name="ship" value="by" checked><span class="dot"></span><span><b>Курьером по Беларуси</b><span class="d">Стоимость назовём после подтверждения</span></span></label>
       <label class="radio-card"><input type="radio" name="ship" value="tk"><span class="dot"></span><span><b>Транспортной компанией в Россию и СНГ</b><span class="d">Страховка и жёсткая упаковка в расчёте</span></span></label>
@@ -1237,8 +1264,15 @@ function renderCheckout() {
 }
 function renderCheckoutSummary() {
   const s = $('#co-summary'); if (!s) return;
+  const form = $('form[data-form="checkout"]');
+  const button = form && $('button[type="submit"]', form);
+  if (button) button.disabled = !cart.length || checkoutPending || form.dataset.delivered === 'true';
+  if (!cart.length) {
+    s.innerHTML = `<h2>Ваш заказ</h2><p class="summary-note">Корзина пуста.</p><a class="text-link" href="#/catalog">Перейти в каталог</a>`;
+    return;
+  }
   s.innerHTML = `<h2>Ваш заказ</h2><ul>${cart.map((l) => { const p = byId[l.id]; return `<li class="line" style="grid-template-columns:64px 1fr auto;padding:12px 0"><div class="line-img" style="width:64px"><img src="${src(p.img)}" alt="" style="object-position:${p.pos}"></div><div class="line-body"><span class="line-name" style="font-size:1.2rem">${esc(p.name)}</span><span class="line-meta">× ${l.qty}</span></div><span class="line-price">по запросу</span></li>`; }).join('')}</ul>
-    <div class="summary-row"><span>Стоимость</span><b>По запросу</b></div><p class="summary-note">Окончательную стоимость и срок подтверждаем в ответ на заявку.</p>`;
+    <div class="summary-row"><span>Предметов</span><b class="tnum">${cartCount()}</b></div><div class="summary-row"><span>Стоимость</span><b>По запросу</b></div><p class="summary-note">Окончательную стоимость и срок подтверждаем в ответ на заявку.</p>`;
 }
 
 PAGES.saved = () => `<div class="container page-head">${crumbs([{ t:'Главная', href:'#/' }, { t:'Избранное' }])}<h1 class="h1" id="page-title" tabindex="-1">Избранное</h1></div><div class="container" id="saved-view"></div>`;
@@ -1395,7 +1429,7 @@ function buildRequest(form, kind) {
   const packet = { kind, name: String(values.name || '').trim(), contact:String(values.contact || '').trim(), msg:String(values.msg || '').trim() };
   if (!packet.name || !packet.contact || packet.name.length>100 || packet.contact.length>120 || packet.msg.length>1000) throw new Error('Проверьте имя, контакт и длину сообщения.');
   if (kind === 'ask') {
-    if (!byId[form.dataset.product]) throw new Error('Изделие не найдено.');
+    if (!hasProduct(form.dataset.product)) throw new Error('Изделие не найдено.');
     packet.product = form.dataset.product;
   }
   if (kind === 'contact') {
@@ -1406,8 +1440,8 @@ function buildRequest(form, kind) {
     if (!cart.length) throw new Error('Корзина пуста.');
     packet.items=cart.map(item=>({ id:item.id, qty:item.qty }));
     for (const item of packet.items) {
-      if (!byId[item.id] || !Number.isInteger(item.qty) || item.qty<1 || item.qty>20) throw new Error('Проверьте количество изделий.');
-      if (byId[item.id].flag==='Единственный экземпляр' && item.qty>1) throw new Error('Уникальное изделие можно заказать только в одном экземпляре.');
+      if (!hasProduct(item.id) || !Number.isSafeInteger(item.qty) || item.qty<1 || item.qty>20) throw new Error('Проверьте количество изделий.');
+      if (item.qty>quantityLimit(item.id)) throw new Error('Уникальное изделие можно заказать только в одном экземпляре.');
     }
     packet.email=String(values.email || '').trim();
     packet.ship=String(values.ship || '');
@@ -1424,7 +1458,7 @@ document.addEventListener('submit', async (e) => {
   if (kind === 'hero-search') { const q = $('input', form).value.trim(); navigate('#/catalog' + (q ? '?q=' + encodeURIComponent(q) : '')); return; }
   if (!validate(form)) return;
   if (kind==='news') { showRequestStatus(form,'Подписка пока не подключена. Email не отправлен.'); return; }
-  if (!['ask','contact','checkout'].includes(kind) || form.dataset.sending==='true') return;
+  if (!['ask','contact','checkout'].includes(kind) || form.dataset.sending==='true' || form.dataset.delivered==='true' || (kind==='checkout' && checkoutPending)) return;
   let packet;
   try { packet=buildRequest(form,kind); }
   catch(err) { showRequestStatus(form,err.message); return; }
@@ -1435,6 +1469,7 @@ document.addEventListener('submit', async (e) => {
   if (!['test','telegram'].includes(REQUESTS_MODE)) { showRequestStatus(form,'Отправка пока не настроена.'); return; }
   const button = $('button[type="submit"]',form);
   form.dataset.sending='true';
+  if(kind==='checkout')checkoutPending=true;
   if(button)button.disabled=true;
   showRequestStatus(form,'Проверяем заявку…');
   try {
@@ -1461,12 +1496,14 @@ document.addEventListener('submit', async (e) => {
     showRequestStatus(form,'Не удалось подтвердить отправку. Введённые данные не очищены. Свяжитесь с мастерской напрямую.');
   } finally {
     form.dataset.sending='false';
-    if(button)button.disabled=form.dataset.delivered==='true';
+    if(kind==='checkout')checkoutPending=false;
+    if(button)button.disabled=form.dataset.delivered==='true' || (kind==='checkout' && !cart.length);
+    if(kind==='checkout')renderCheckoutSummary();
   }
 });
 document.addEventListener('input', (e) => {
   const form=e.target.closest('[data-form][data-delivered="true"]');
-  if(form){delete form.dataset.delivered;const button=$('button[type="submit"]',form);if(button)button.disabled=false;}
+  if(form){delete form.dataset.delivered;const button=$('button[type="submit"]',form);if(button)button.disabled=form.dataset.form==='checkout' && (!cart.length || checkoutPending);}
 });
 
 /* ---------- 12. События ---------- */
