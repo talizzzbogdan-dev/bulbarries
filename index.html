@@ -1351,6 +1351,7 @@ function route(initial) {
   clearTimeout(F._t);
   unmountMuseum?.();
   unmountMuseum = undefined;
+  resetReveals();
   const immersive = ['home', 'landing', 'museum'].includes(r.page);
   document.body.classList.toggle('is-immersive', immersive);
   document.body.classList.remove('is-in-collection');
@@ -1386,14 +1387,61 @@ window.addEventListener('popstate', syncFromLocation);
 
 /* ---------- 10. Появление при скролле ---------- */
 let io = null;
+const revealTargets = new Set();
+const revealFrames = new Map();
+function stopObservingReveal(el) {
+  if (revealTargets.delete(el)) io?.unobserve(el);
+}
+function pruneReveals() {
+  for (const el of revealTargets) if (!el.isConnected) stopObservingReveal(el);
+  for (const [root,frame] of revealFrames) if (!root.isConnected) {
+    cancelAnimationFrame(frame);
+    revealFrames.delete(root);
+  }
+}
+function resetReveals() {
+  io?.disconnect();
+  revealTargets.clear();
+  for (const frame of revealFrames.values()) cancelAnimationFrame(frame);
+  revealFrames.clear();
+}
+function observeReveal(el) {
+  if (!el.isConnected || revealTargets.has(el) || el.classList.contains('is-in')) return;
+  revealTargets.add(el);
+  io.observe(el);
+}
 if ('IntersectionObserver' in window && !reduceMotion) {
   document.documentElement.classList.add('io');
-  io = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } }), { rootMargin:'0px 0px -8% 0px', threshold:.08 });
+  io = new IntersectionObserver(es => es.forEach(en => {
+    if (!en.target.isConnected || !revealTargets.has(en.target)) { stopObservingReveal(en.target); return; }
+    if (en.isIntersecting) { en.target.classList.add('is-in'); stopObservingReveal(en.target); }
+  }), { rootMargin:'0px 0px -8% 0px', threshold:.08 });
 }
-function observeReveals(root) { if (!io) return; $$('.reveal:not(.is-in)', root).forEach((el) => io.observe(el)); revealNow(root); }
-function revealNow(root) {
+function observeReveals(root) {
   if (!io || !root) return;
-  requestAnimationFrame(() => { const vh = window.innerHeight; $$('.reveal:not(.is-in)', root).forEach((el) => { const r = el.getBoundingClientRect(); if (r.top < vh * .95 && r.bottom > 0) el.classList.add('is-in'); else io.observe(el); }); });
+  pruneReveals();
+  $$('.reveal:not(.is-in)', root).forEach(observeReveal);
+  revealNow(root);
+}
+function revealNow(root) {
+  if (!io || !root || !root.isConnected) return;
+  pruneReveals();
+  if (revealFrames.has(root)) return;
+  revealFrames.set(root, requestAnimationFrame(() => {
+    revealFrames.delete(root);
+    if (!root.isConnected) return;
+    const vh = window.innerHeight;
+    const candidates = $$('.reveal:not(.is-in)', root);
+    // Read all positions before applying the existing reveal classes.
+    const visible = candidates.map(el => {
+      const r = el.getBoundingClientRect();
+      return r.top < vh * .95 && r.bottom > 0;
+    });
+    candidates.forEach((el,i) => {
+      if (visible[i]) { el.classList.add('is-in'); stopObservingReveal(el); }
+      else observeReveal(el);
+    });
+  }));
 }
 
 /* ---------- 11. Формы ---------- */
