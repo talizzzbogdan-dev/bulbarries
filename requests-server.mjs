@@ -211,8 +211,16 @@ export function createRequestServer({ mode='test', token='', chatId='', origin='
       if (!/^\/(?:museum(?:-[a-z]+)?\.(?:js|css)|gravity[-a-z0-9]+\.(?:jpg|mp4)|img\/[a-z0-9-]+\.jpg|fonts\/face-[0-9]+\.woff2)$/.test(p)) return json(res,404,{ok:false});
       const file=resolve(siteRoot,p.slice(1)); const info=await stat(file);
       if(!info.isFile()) return json(res,404,{ok:false});
-      const headers={'Content-Type':MIME[extname(file)],'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'};
+      const etag='W/"'+info.size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'"';
+      const lastModified=info.mtime.toUTCString();
+      const headers={'Content-Type':MIME[extname(file)],'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff',
+        'Cache-Control':'public, max-age=0, must-revalidate','ETag':etag,'Last-Modified':lastModified};
       const range=req.headers.range;
+      const tags=req.headers['if-none-match'];
+      const since=Date.parse(req.headers['if-modified-since']||'');
+      const unchanged=tags ? tags.split(',').some(tag=>tag.trim()==='*'||tag.trim().replace(/^W\//,'')===etag.replace(/^W\//,''))
+        : Number.isFinite(since)&&Math.floor(info.mtimeMs/1000)*1000<=since;
+      if (!range && unchanged) { res.writeHead(304,headers); return res.end(); }
       let start=0,end=info.size-1,status=200;
       if(range) {
         const match=/^bytes=(\d+)-(\d*)$/.exec(range);
@@ -224,7 +232,9 @@ export function createRequestServer({ mode='test', token='', chatId='', origin='
       headers['Content-Length']=Math.max(0,end-start+1);
       res.writeHead(status,headers);
       if(req.method==='HEAD'||!info.size)return res.end();
-      createReadStream(file,{start,end}).on('error',()=>res.destroy()).pipe(res);
+      const stream=createReadStream(file,{start,end});
+      res.once('close',()=>stream.destroy());
+      stream.on('error',()=>res.destroy()).pipe(res);
     } catch(err) {
       if(res.headersSent) return res.destroy();
       if(err.code==='ENOENT') return json(res,404,{ok:false});
