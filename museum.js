@@ -166,18 +166,29 @@ window.BulbarriesMuseum = (zones, escape, navigate) => {
       buildingHall = true;
       const [world,exhibits] = hallModules;
       const backgroundStep = async () => {
-        do {
-          await new Promise(resolve=>setTimeout(resolve,32));
-        } while (!controls.signal.aborted && (document.hidden || video.seeking || !phaseCanPrepare));
+        // Keep normal build pacing; avoid busy polling while hidden or away from the hall.
+        await new Promise(resolve=>setTimeout(resolve,32));
+        while (!controls.signal.aborted && (document.hidden || video.seeking || !phaseCanPrepare)) {
+          await new Promise(resolve=>setTimeout(resolve,160));
+        }
         if (controls.signal.aborted) throw controls.signal.reason;
       };
       world.createMuseum(canvas,zones,() => {
         cameraNeedsPaint = true;
         schedule();
       },backgroundStep,controls.signal).then(async (model)=>{
-        const bounds = museumPassage.getBoundingClientRect();
-        const index = rail?.nearestStop(rail.railProgress(clamp(-bounds.top/travel(bounds)),zones.length),zones.length) ?? 0;
-        await model.warm(index);
+        if (controls.signal.aborted) {
+          model.dispose();
+          return;
+        }
+        try {
+          const bounds = museumPassage.getBoundingClientRect();
+          const index = rail?.nearestStop(rail.railProgress(clamp(-bounds.top/travel(bounds)),zones.length),zones.length) ?? 0;
+          await model.warm(index);
+        } catch (error) {
+          model.dispose();
+          throw error;
+        }
         if (controls.signal.aborted) {
           model.dispose();
           return;
