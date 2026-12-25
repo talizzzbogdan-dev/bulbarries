@@ -663,7 +663,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; di
     <div class="footer-col"><h2>Помощь</h2><ul><li><a href="#/delivery">Доставка и оплата</a></li><li><a href="#/contact">Контакты</a></li><li><a href="#/cart">Корзина</a></li></ul></div>
   </div>
   <div class="footer-wordmark" aria-hidden="true">Bulbarries</div>
-  <div class="footer-legal"><span>© 2026 Bulbarries · bulbarries.by</span><nav aria-label="Правовая информация"><a href="#/delivery">Условия доставки</a><a href="#/contact">Связаться</a></nav></div>
+  <div class="footer-legal"><span>© 2026 Bulbarries · bulbarries.by</span><nav aria-label="Правовая информация"><a href="#/seller">Реквизиты</a><a href="#/delivery">Доставка и оплата</a><a href="#/returns">Возврат и обмен</a><a href="#/privacy">Персональные данные</a></nav></div>
 </div></footer>
 
 <div class="overlay" id="overlay" aria-hidden="true"></div>
@@ -887,16 +887,16 @@ const POPULAR = {
 const FAQ = [
   ['Как узнать цену?', 'Цены не публикуются: каждый предмет делается малой партией или под заказ. Оставьте заявку на странице изделия или добавьте предметы в корзину — мастерская вернётся с точной стоимостью и сроком.'],
   ['Можно ли изменить размер или цвет?', 'Часто можно. Напишите пожелания в заявке: размер, оттенок, отделку. Мы подтвердим, что возможно, и пересчитаем стоимость.'],
-  ['Как проходит оплата?', 'После подтверждения стоимости вы получаете ссылку для онлайн-оплаты. Заказ запускается в работу после оплаты.'],
-  ['Куда вы доставляете?', 'По Беларуси — курьером, в Россию и страны СНГ — транспортной компанией. Крупные предметы упаковываем в жёсткую тару.'],
+  ['Как проходит оплата?', 'Способы оплаты уточняются. Онлайн-оплата пока не подключена. Стоимость и условия согласуются до оплаты.'],
+  ['Куда вы доставляете?', 'Возможность доставки, перевозчик, стоимость и упаковка уточняются для конкретного заказа.'],
   ['Сколько делается предмет?', 'От нескольких дней до нескольких недель — зависит от материала и размера. Точный срок называем при подтверждении заказа.']
 ];
 const DELIVERY = [
-  ['Доставка по Беларуси', 'Курьером до двери или в пункт выдачи. Стоимость зависит от габаритов и города, называем её при подтверждении заказа. Возможен самовывоз из мастерской по договорённости.'],
-  ['Доставка в Россию и страны СНГ', 'Отправляем транспортной компанией. Страховку и жёсткую упаковку включаем в расчёт. Таможенные вопросы по крупным заказам обсудим заранее.'],
-  ['Оплата', 'Онлайн-оплата после подтверждения стоимости. Заказ запускается в работу после оплаты. Для крупных заказов возможна предоплата с оплатой остатка перед отправкой.'],
-  ['Возврат и обмен', 'Изделия на заказ изготавливаются под вас, поэтому возврат возможен только при заводском браке или повреждении в пути. Осмотрите посылку при получении и напишите нам в тот же день.'],
-  ['Уход за изделиями', 'Керамику и камень протирайте мягкой влажной тканью. Текстиль и шерсть пылесосьте на минимальной мощности. Свечи сохраняйте от прямого солнца.']
+  ['Доставка по Беларуси', 'Города, перевозчики, стоимость, сроки и условия самовывоза уточняются.'],
+  ['Доставка за пределы Беларуси', 'География и условия международной доставки уточняются отдельно.'],
+  ['Оплата', 'Онлайн-оплата пока не подключена. Подключение bePaid и ЕРИП планируется; способы оплаты, валюта, условия предоплаты и получения подтверждения будут опубликованы после согласования.'],
+  ['Подтверждение заявки', 'Заявка на сайте предназначена для обсуждения предметов, стоимости и условий. Она не является подтверждением оплаты.'],
+  ['Возврат и обмен', 'Условия уточняются с учётом применимого законодательства и особенностей изделия. См. отдельную страницу возврата и обмена.']
 ];
 
 /* ---------- 3. Состояние (DEV: заменить серверной корзиной и избранным) ---------- */
@@ -1204,7 +1204,7 @@ PAGES.product = (parsed, p) => {
       <div class="pdp-actions"><button class="btn btn-primary btn-lg" type="button" data-add="${p.id}" data-open-cart>${ic('bag')}Добавить в корзину</button><button class="btn btn-secondary btn-lg" type="button" data-toggle-ask>Узнать цену</button></div>
       <div data-ask-slot></div>
       <div class="pdp-note">${ic('sparkle')}<span>Предметы ручной работы чуть отличаются от фото — рисунок материала не повторяется. Размер и оттенок можно обсудить.</span></div>
-      <div class="acc"><details open><summary>Доставка${ic('plus')}</summary><div class="acc-body"><p>Курьером по Беларуси и транспортной компанией в Россию и страны СНГ. Стоимость называем при подтверждении заказа.</p></div></details>
+      <div class="acc"><details open><summary>Доставка${ic('plus')}</summary><div class="acc-body"><p>Возможность, способ, стоимость и сроки доставки уточняются при согласовании заказа.</p></div></details>
       <details><summary>Уход${ic('plus')}</summary><div class="acc-body"><p>Протирайте мягкой влажной тканью, избегайте абразивных средств и прямого нагрева.</p></div></details>
       <details><summary>Сроки изготовления${ic('plus')}</summary><div class="acc-body"><p>От нескольких дней до нескольких недель — зависит от размера и материала. Точный срок назовём в ответе на заявку.</p></div></details></div>
     </div>
@@ -1239,7 +1239,7 @@ function renderCart() {
   if (!cart.length) { v.innerHTML = `<div class="empty">${ic('bag', 'i-lg')}<h2 class="h3">В корзине пока пусто</h2><p>Выберите предметы в каталоге — мастерская вернётся с точной стоимостью и сроком.</p><a class="btn btn-primary" href="#/catalog">Перейти в каталог</a></div>`; return; }
   v.innerHTML = `<div class="checkout-layout"><ul>${cart.map((l) => lineHTML(l)).join('')}</ul>
     <aside class="card summary"><h2>Ваш заказ</h2><div class="summary-row"><span>Предметов</span><b class="tnum">${cartCount()}</b></div><div class="summary-row"><span>Стоимость</span><b>По запросу</b></div><div class="summary-row"><span>Доставка</span><b>Рассчитаем после</b></div>
-    <p class="summary-note">Мастерская подтвердит стоимость и срок. Оплата — онлайн, после подтверждения.</p><a class="btn btn-primary btn-lg btn-block" href="#/checkout">Оформить заказ</a><a class="text-link" href="#/catalog">Продолжить выбор</a></aside></div>`;
+    <p class="summary-note">Стоимость, срок и способ оплаты уточняются. Онлайн-оплата пока не подключена.</p><a class="btn btn-primary btn-lg btn-block" href="#/checkout">Оформить заказ</a><a class="text-link" href="#/catalog">Продолжить выбор</a></aside></div>`;
 }
 PAGES.checkout = () => `<div class="container page-head">${crumbs([{ t:'Главная', href:'#/' }, { t:'Корзина', href:'#/cart' }, { t:'Оформление' }])}<h1 class="h1" id="page-title" tabindex="-1">Оформление</h1></div><div class="container" id="checkout-view"></div>`;
 function renderCheckout() {
@@ -1291,8 +1291,24 @@ PAGES.about = () => `<div class="container page-head"><div class="about-hero"><d
     ${[['figury-semya', '50% 40%', 'Форма', 'Эскиз и подбор материала — камня, глины, текстиля или металла.'], ['vaza-terra', '40% 45%', 'Работа', 'Изготовление вручную, без литья по единой форме и штамповки.'], ['svecha-marmor', '50% 55%', 'Финиш', 'Ручная обработка поверхности и контроль каждого экземпляра.']].map(([im, pos, t, d], i) => `<div class="step-card reveal" style="--i:${i}"><div class="step-img"><img src="${src(im)}" alt="" loading="lazy" style="object-position:${pos}"></div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
   <section class="section-tight"><div class="container"><div class="band-sand" style="padding:clamp(32px,5vw,64px);display:grid;gap:20px;justify-items:start"><h2 class="h2">Посмотреть текущую коллекцию</h2><a class="btn btn-primary btn-lg" href="#/catalog">Перейти в каталог ${ic('arrow', 'i-arrow')}</a></div></div></section>`;
 
-PAGES.delivery = () => `<div class="container page-head">${crumbs([{ t:'Главная', href:'#/' }, { t:'Доставка и оплата' }])}<h1 class="h1" id="page-title" tabindex="-1">Доставка и оплата</h1><p class="lead">Как мы отправляем предметы, когда нужно платить и что делать, если что-то пошло не так.</p></div>
-  <div class="container"><div class="faq-split"><div class="reveal">${accordion(DELIVERY, 'dl')}</div><aside class="card reveal" style="padding:clamp(24px,3vw,36px);display:grid;gap:14px"><h2 class="h3">Остались вопросы?</h2><p class="muted">Напишите нам — подскажем по доставке, размерам и срокам.</p><a class="btn btn-primary" href="#/contact">Написать в мастерскую</a></aside></div></div>`;
+const legalDraft = '<p class="pdp-note" role="note">Проект документа. Сведения и условия уточняются; до утверждения это не окончательные условия продажи.</p>';
+function legalPage(title, body) {
+  return `<div class="container page-head">${crumbs([{t:'Главная',href:'#/'},{t:title}])}<h1 class="h1" id="page-title" tabindex="-1">${esc(title)}</h1></div><div class="container"><article class="prose" style="margin-inline:auto">${legalDraft}${body}</article></div>`;
+}
+PAGES.seller = () => legalPage('Реквизиты продавца', `
+  <h2 class="h3">Сведения о продавце</h2><ul><li>Торговое наименование: Bulbarries.</li><li>Полное имя или наименование продавца, правовой статус: уточняется.</li><li>УНП и регистрационные сведения (если применимо): уточняются.</li><li>Адрес продавца, место нахождения и адрес для обращений: уточняются.</li><li>Сведения о Торговом реестре (если применимо): уточняются.</li><li>Режим работы и рабочая электронная почта: уточняются.</li></ul>
+  <h2 class="h3">Контакты</h2><p>Телефон: <a class="text-link" href="tel:+375293739629">+375 29 373-96-29</a>. Telegram: <a class="text-link" href="https://t.me/masha_alis" target="_blank" rel="noopener noreferrer">@masha_alis</a>. Официальные каналы для претензий уточняются.</p>`);
+PAGES.returns = () => legalPage('Возврат и обмен', `
+  <h2 class="h3">Обращение по заказу</h2><p>Если возникла проблема с изделием, свяжитесь с продавцом по телефону, укажите номер заказа (если присвоен) и опишите ситуацию. При повреждении можно приложить фотографии. Отсутствие фотографий само по себе не означает отказ в обращении.</p>
+  <h2 class="h3">Условия возврата</h2><p>Правила для изделий надлежащего качества, изделий с недостатками и изделий с индивидуальными характеристиками подлежат отдельному согласованию в соответствии с применимым законодательством. Окончательные сроки, порядок обращения, адрес возврата и способ возврата денежных средств уточняются.</p><p>Этот проект не ограничивает права покупателя, предусмотренные законодательством.</p><p><a class="text-link" href="#/contact">Связаться с мастерской</a></p>`);
+PAGES.privacy = () => legalPage('Политика обработки персональных данных', `
+  <h2 class="h3">Кто обрабатывает данные</h2><p>Оператор, его адрес и официальный контакт для обращений: уточняются. См. <a class="text-link" href="#/seller">реквизиты продавца</a>.</p>
+  <h2 class="h3">Данные и цели</h2><p>Формы предназначены для обработки вопросов и согласования заказов. В зависимости от формы запрашиваются имя, телефон или Telegram, сообщение, сведения об изделиях, количестве, доставке, городе, адресе и электронная почта (если указана). Не указывайте лишние личные сведения.</p><p>В режиме демонстрации данные не отправляются продавцу; в серверном тестовом режиме запрос может поступить на тестовый сервер без пересылки получателю. Не вводите реальные персональные данные в тестовых формах.</p>
+  <h2 class="h3">Передача и хранение</h2><p>Для будущей обработки заявок планируется передача их содержания через Telegram Bot API назначенному получателю. До включения этой функции для покупателей оператору необходимо определить основания обработки и возможной трансграничной передачи, получателей, условия безопасности, сроки хранения и удаления, а также порядок реализации прав субъектов данных. Эти сведения пока не утверждены.</p>
+  <h2 class="h3">Хранение в браузере</h2><p>Корзина и избранное сохраняются в локальном хранилище браузера (localStorage). Удалить эти записи можно через настройки данных сайта в браузере. Перечень внешних ресурсов и технических данных уточняется перед запуском.</p>
+  <h2 class="h3">Права и обращения</h2><p>Порядок доступа к данным, исправления, удаления, прекращения обработки и иных прав определяется законодательством. Официальный адрес для таких обращений уточняется.</p>`);
+PAGES.delivery = () => `<div class="container page-head">${crumbs([{ t:'Главная', href:'#/' }, { t:'Доставка и оплата' }])}<h1 class="h1" id="page-title" tabindex="-1">Доставка и оплата</h1><p class="lead">Условия доставки, оплаты и подтверждения заявки.</p>${legalDraft}</div>
+  <div class="container"><div class="faq-split"><div class="reveal">${accordion(DELIVERY, 'dl')}<p style="margin-top:20px"><a class="text-link" href="#/returns">Условия возврата и обмена</a></p></div><aside class="card reveal" style="padding:clamp(24px,3vw,36px);display:grid;gap:14px"><h2 class="h3">Остались вопросы?</h2><p class="muted">Напишите нам — подскажем по доставке, размерам и срокам.</p><a class="btn btn-primary" href="#/contact">Написать в мастерскую</a></aside></div></div>`;
 
 function contactForm() {
   return `<form class="card reveal" style="padding:clamp(24px,3vw,40px);display:grid;gap:18px" data-form="contact" novalidate><div class="form-grid">
@@ -1314,7 +1330,7 @@ PAGES['not-found'] = (parsed) => `<div class="container"><div class="nf"><p clas
   <section class="section-tight"><div class="container"><div class="section-head"><h2 class="h2">Возможно, вам понравится</h2></div>${grid(POPULAR.new().slice(0, 4))}</div></section>`;
 
 /* ---------- 9. Роутер ---------- */
-const TITLES = { museum:'Музей — Bulbarries', home:'Bulbarries — предметы для дома и сада ручной работы', landing:'Bulbarries — предметы для дома и сада ручной работы', catalog:'Каталог — Bulbarries', collections:'Разделы — Bulbarries', cart:'Корзина — Bulbarries', checkout:'Оформление — Bulbarries', saved:'Избранное — Bulbarries', about:'О бренде — Bulbarries', delivery:'Доставка и оплата — Bulbarries', contact:'Контакты — Bulbarries', 'not-found':'Страница не найдена — Bulbarries' };
+const TITLES = { museum:'Музей — Bulbarries', home:'Bulbarries — предметы для дома и сада ручной работы', landing:'Bulbarries — предметы для дома и сада ручной работы', catalog:'Каталог — Bulbarries', collections:'Разделы — Bulbarries', cart:'Корзина — Bulbarries', checkout:'Оформление — Bulbarries', saved:'Избранное — Bulbarries', about:'О бренде — Bulbarries', delivery:'Доставка и оплата — Bulbarries', seller:'Реквизиты — Bulbarries', returns:'Возврат и обмен — Bulbarries', privacy:'Персональные данные — Bulbarries', contact:'Контакты — Bulbarries', 'not-found':'Страница не найдена — Bulbarries' };
 const NAV_OF = { product:'catalog', catalog:'catalog', collection:'collections', collections:'collections', landing:'home', checkout:'cart' };
 let current = { page:null };
 let currentPath = location.hash.startsWith('#/') ? location.hash : '#/';
@@ -1341,7 +1357,7 @@ function resolve(parsed) {
   const [a, b] = parts;
   if (a === 'catalog' && b) return parts.length === 2 && byId[b] ? { page:'product', arg:byId[b] } : { page:'not-found' };
   if (a === 'collections' && b) return parts.length === 2 && grpById[b] ? { page:'collection', arg:grpById[b] } : { page:'not-found' };
-  if (parts.length === 1 && ['home', 'landing', 'catalog', 'museum', 'collections', 'cart', 'checkout', 'saved', 'about', 'delivery', 'contact'].includes(a)) return { page: a === 'home' ? 'home' : a };
+  if (parts.length === 1 && ['home', 'landing', 'catalog', 'museum', 'collections', 'cart', 'checkout', 'saved', 'about', 'delivery', 'seller', 'returns', 'privacy', 'contact'].includes(a)) return { page: a === 'home' ? 'home' : a };
   return { page:'not-found' };
 }
 function route(initial) {
@@ -1459,7 +1475,8 @@ function validate(form) {
 }
 const REQUESTS_MODE = document.documentElement.dataset.requestsMode || 'demo';
 function requestNotice() {
-  return REQUESTS_MODE === 'telegram' ? '' : '<p class="muted" role="note">Тестовый режим: заявка не будет отправлена. Для реального заказа свяжитесь с мастерской по телефону или Telegram.</p>';
+  const policy = '<p class="muted"><a class="text-link" href="#/privacy" target="_blank" rel="noopener noreferrer">Проект политики обработки персональных данных</a> (откроется в новой вкладке).</p>';
+  return (REQUESTS_MODE === 'telegram' ? '<p class="muted" role="note">Заявка передаётся назначенному получателю через Telegram. Не указывайте лишние личные сведения.</p>' : '<p class="muted" role="note">Тестовый режим: заявка не будет отправлена продавцу. Не вводите реальные персональные данные.</p>') + policy;
 }
 function showRequestStatus(form, message) {
   let status = $('[data-request-status]', form);
@@ -1598,7 +1615,7 @@ document.addEventListener('click', (e) => {
     if (t.closest('[data-reset]')) { F = { g:'', s:'', m:new Set(), q:'', sort:F.sort }; catalogRefresh(); return; }
   }
   const link = t.closest('a[href^="#/"]');
-  if (link && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); navigate(link.getAttribute('href')); }
+  if (link && (!link.target || link.target === '_self') && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); navigate(link.getAttribute('href')); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'search-input') renderSearch(e.target.value);
